@@ -1,5 +1,6 @@
 import { Position } from "../../types/player";
 import { Modality } from "../../types/team";
+import type { AppLocale } from "../../i18n/locale";
 import {
   CAData,
   GKData,
@@ -34,6 +35,20 @@ const pluralExceptions: Partial<Record<Position, string>> = {
 
 const pluralGenderExceptions: Position[] = ["MC", "PE", "PD"];
 const genderExceptions: Position[] = ["VOL", "MC", "PE", "PD", "CA"];
+const englishLabels: Record<Position, string> = {
+  GK: "Goalkeeper",
+  ZA: "Center Back",
+  LD: "Right Back",
+  LE: "Left Back",
+  VOL: "Defensive Midfielder",
+  MA: "Attacking Midfielder",
+  MD: "Right Midfielder",
+  MC: "Central Midfielder",
+  ME: "Left Midfielder",
+  PE: "Left Winger",
+  PD: "Right Winger",
+  CA: "Striker",
+};
 
 function getFeminineSingular(position: Position, singular: string): string {
   if (genderExceptions.includes(position)) return singular;
@@ -64,11 +79,13 @@ interface BuildPositionProps {
   key: Position;
   data: RawPositionData;
   modality: Modality;
+  locale: AppLocale;
 }
 function buildPosition({
   key,
   data,
   modality,
+  locale,
 }: BuildPositionProps): PositionData {
   if (!data || !data.label) {
     throw new Error(
@@ -76,12 +93,18 @@ function buildPosition({
     );
   }
   const isFeminine = modality === "feminine";
-  const singular = isFeminine
-    ? getFeminineSingular(key, data.label)
-    : data.label;
-  const plural = isFeminine
-    ? getFemininePlural(key, singular)
-    : getPositionPlural(key, data.label);
+  const singular =
+    locale === "en"
+      ? englishLabels[key]
+      : isFeminine
+        ? getFeminineSingular(key, data.label)
+        : data.label;
+  const plural =
+    locale === "en"
+      ? `${singular}s`
+      : isFeminine
+        ? getFemininePlural(key, singular)
+        : getPositionPlural(key, data.label);
   return {
     ...data,
     label: { singular, plural },
@@ -89,20 +112,21 @@ function buildPosition({
 }
 export default function getPositionsData(
   modality: Modality,
+  locale: AppLocale = "pt-BR",
 ): Record<Position, PositionData> {
   return {
-    GK: buildPosition({ key: "GK", data: GKData, modality }),
-    ZA: buildPosition({ key: "ZA", data: ZAData, modality }),
-    LD: buildPosition({ key: "LD", data: LDData, modality }),
-    LE: buildPosition({ key: "LE", data: LEData, modality }),
-    VOL: buildPosition({ key: "VOL", data: VOLData, modality }),
-    MA: buildPosition({ key: "MA", data: MAData, modality }),
-    MD: buildPosition({ key: "MD", data: MDData, modality }),
-    MC: buildPosition({ key: "MC", data: MCData, modality }),
-    ME: buildPosition({ key: "ME", data: MEData, modality }),
-    PE: buildPosition({ key: "PE", data: PEData, modality }),
-    PD: buildPosition({ key: "PD", data: PDData, modality }),
-    CA: buildPosition({ key: "CA", data: CAData, modality }),
+    GK: buildPosition({ key: "GK", data: GKData, modality, locale }),
+    ZA: buildPosition({ key: "ZA", data: ZAData, modality, locale }),
+    LD: buildPosition({ key: "LD", data: LDData, modality, locale }),
+    LE: buildPosition({ key: "LE", data: LEData, modality, locale }),
+    VOL: buildPosition({ key: "VOL", data: VOLData, modality, locale }),
+    MA: buildPosition({ key: "MA", data: MAData, modality, locale }),
+    MD: buildPosition({ key: "MD", data: MDData, modality, locale }),
+    MC: buildPosition({ key: "MC", data: MCData, modality, locale }),
+    ME: buildPosition({ key: "ME", data: MEData, modality, locale }),
+    PE: buildPosition({ key: "PE", data: PEData, modality, locale }),
+    PD: buildPosition({ key: "PD", data: PDData, modality, locale }),
+    CA: buildPosition({ key: "CA", data: CAData, modality, locale }),
   };
 }
 

@@ -10,6 +10,7 @@ import { getMatchResult } from "../../../gameEngine/match/progression";
 import { Result } from "../../../types/match";
 import SectionHeader from "../_components/sectionHeader";
 import LastMatches from "../../../components/lastMatches";
+import { useTranslations } from "next-intl";
 
 interface RankingTeamRowProps {
   team: Team;
@@ -41,6 +42,7 @@ function RankingTeamRow({
 }
 
 export default function Ranking() {
+  const t = useTranslations("ranking");
   const calendar = useGameStore((state) => state.calendar);
   const teams = Object.values(useGameStore((state) => state.teams));
   const rankedTeams = useMemo(() => {
@@ -67,21 +69,21 @@ export default function Ranking() {
   }, [teams, calendar]) as unknown as RankingTeam[];
   return (
     <section>
-      <SectionHeader title="RANKING" meta={[` — MELHORES TIMES `]} />
+      <SectionHeader title={t("title")} meta={[` — ${t("bestTeams")}`]} />
       <table>
         <thead>
           <tr>
             <th>#</th>
-            <th>Time</th>
-            <th>Pontos</th>
-            <th>Últimas Partidas</th>
+            <th>{t("team")}</th>
+            <th>{t("points")}</th>
+            <th>{t("recentMatches")}</th>
           </tr>
         </thead>
         <tbody>
           {rankedTeams.length === 0 ? (
             <tr>
               <td colSpan={4} className={styles.message}>
-                Nenhum time encontrado.
+                {t("noTeams")}
               </td>
             </tr>
           ) : (

@@ -2,18 +2,31 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import styles from "./navigation.module.css";
 import React, { useState } from "react";
+import { useTranslations } from "next-intl";
 import CompetitionsModal from "../../../../components/modals/competitions";
 import useGameStore from "../../../../stores/useGameStore";
 import { isTransferWindowOpen } from "../../../../gameEngine/transferWindow";
+import useUIStore from "../../../../stores/useUIStore";
+
+type NavigationMessageKey =
+  | "dashboard"
+  | "squad"
+  | "lineup"
+  | "calendar"
+  | "transfers"
+  | "ranking"
+  | "topScorers"
+  | "overview"
+  | "matches";
 
 export interface Link {
   href: string;
-  label: string;
+  label: NavigationMessageKey;
   icon: string;
 }
 
 export interface Section {
-  title: string;
+  title: "clubSection" | "worldSection" | "competitionSection";
   items: Link[];
 }
 interface NavigationProps {
@@ -23,27 +36,27 @@ interface NavigationProps {
 
 export const NAVIGATION_MENU: Section[] = [
   {
-    title: "Clube",
+    title: "clubSection",
     items: [
-      { href: "/dashboard", label: "Dashboard", icon: "📊" },
-      { href: "/squad", label: "Elenco", icon: "👥" },
-      { href: "/lineup", label: "Escalação", icon: "⚙️" },
-      { href: "/calendar", label: "Calendário", icon: "🗓️" },
+      { href: "/dashboard", label: "dashboard", icon: "📊" },
+      { href: "/squad", label: "squad", icon: "👥" },
+      { href: "/lineup", label: "lineup", icon: "⚙️" },
+      { href: "/calendar", label: "calendar", icon: "🗓️" },
     ],
   },
   {
-    title: "Mundo",
+    title: "worldSection",
     items: [
-      { href: "/transfers", label: "Transferências", icon: "💰" },
-      { href: "/ranking", label: "Ranking", icon: "🚀" },
-      { href: "/topScorers", label: "Artilharia", icon: "⚽" },
+      { href: "/transfers", label: "transfers", icon: "💰" },
+      { href: "/ranking", label: "ranking", icon: "🚀" },
+      { href: "/topScorers", label: "topScorers", icon: "⚽" },
     ],
   },
   {
-    title: "Competição",
+    title: "competitionSection",
     items: [
-      { href: "/overview", label: "Visão Geral", icon: "📋" },
-      { href: "/matches", label: "Jogos", icon: "📅" },
+      { href: "/overview", label: "overview", icon: "📋" },
+      { href: "/matches", label: "matches", icon: "📅" },
     ],
   },
 ];
@@ -55,6 +68,7 @@ interface NavLinkProps {
 
 const NavLink = ({ item, onClick }: NavLinkProps) => {
   const pathname = usePathname();
+  const t = useTranslations("game");
   const isCurrent = pathname === item.href;
 
   return (
@@ -63,14 +77,17 @@ const NavLink = ({ item, onClick }: NavLinkProps) => {
       className={isCurrent ? styles.ativo : ""}
       onClick={onClick}
     >
-      {item.icon} <span>{item.label}</span>
+      {item.icon} <span>{t(item.label)}</span>
     </Link>
   );
 };
 
 function Navigation({ onItemClick, styleMode }: NavigationProps) {
+  const t = useTranslations("game");
+  const ts = useTranslations("settings");
   const navClass = styleMode === "aside" ? styles.navAside : styles.navModal;
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const openSettingsModal = useUIStore((state) => state.openSettingsModal);
   const currentDate = useGameStore((state) => state.currentDate);
   const transferWindowOpen = isTransferWindowOpen(currentDate);
   const handleOpenCompetitionsModal = () => {
@@ -78,21 +95,22 @@ function Navigation({ onItemClick, styleMode }: NavigationProps) {
   };
   return (
     <>
-      <nav aria-label="Menu de navegação" className={navClass}>
+      <nav aria-label={t("navigationMenu")} className={navClass}>
         {NAVIGATION_MENU.map((section) => (
           <section key={section.title}>
-            {section.title === "Competição" ? (
+            {section.title === "competitionSection" ? (
               <h3>
                 <button
                   onClick={handleOpenCompetitionsModal}
                   className={styles.clickableTitle}
-                  aria-label="Trocar competição"
+                  aria-label={t("switchCompetition")}
                 >
-                  {section.title} <span className={styles.changeIcon}>🔄</span>
+                  {t(section.title)}{" "}
+                  <span className={styles.changeIcon}>🔄</span>
                 </button>
               </h3>
             ) : (
-              <h3>{section.title}</h3>
+              <h3>{t(section.title)}</h3>
             )}
 
             {section.items
@@ -104,6 +122,16 @@ function Navigation({ onItemClick, styleMode }: NavigationProps) {
               ))}
           </section>
         ))}
+        <button
+          type="button"
+          className={styles.settingsButton}
+          onClick={() => {
+            openSettingsModal();
+            onItemClick?.();
+          }}
+        >
+          ⚙️ <span>{ts("title")}</span>
+        </button>
       </nav>
       <CompetitionsModal
         isOpen={isModalOpen}

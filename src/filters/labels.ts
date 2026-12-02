@@ -4,6 +4,7 @@ import NATIONALITIES_DATA, { Nationality } from "../data/nationalities";
 import { CompetitionScope } from "../stores/useFilterStore";
 import { CompetitionId, Region } from "../types/competition";
 import { TeamType } from "../types/team";
+import { AppLocale, defaultLocale } from "../i18n/locale";
 
 const NATIONAL_LEAGUES: Partial<Record<CompetitionId, QuantityVariation>> = {
   BR_league: {
@@ -126,6 +127,7 @@ export const REGION_LABELS: Record<Region, string> = {
 interface GetLabelProps {
   length?: number;
   key: CompetitionId;
+  locale?: AppLocale;
 }
 
 export interface QuantityVariation {
@@ -154,16 +156,122 @@ export const COMPETITIONS_SCOPE_MAP: Record<CompetitionScope, string> = {
   world: "Mundiais",
 };
 
+const ENGLISH_COMPETITION_NAMES: Partial<
+  Record<CompetitionId, QuantityVariation>
+> = {
+  worldClubs: {
+    singular: "Club World Cup",
+    plural: "Club World Cups",
+  },
+  worldCup: { singular: "World Cup", plural: "World Cups" },
+  worldCupQualifiers: {
+    singular: "World Cup Qualifiers",
+    plural: "World Cup Qualifiers",
+  },
+  european_cup: {
+    singular: "European Championship",
+    plural: "European Championships",
+  },
+  european_cupQualifiers: {
+    singular: "European Championship Qualifiers",
+    plural: "European Championship Qualifiers",
+  },
+  european_nations_competition: {
+    singular: "UEFA Nations League",
+    plural: "UEFA Nations Leagues",
+  },
+  european_clubs_competition: {
+    singular: "Champions League",
+    plural: "Champions Leagues",
+  },
+  southAmerican_clubs_competition: {
+    singular: "Copa Libertadores",
+    plural: "Copa Libertadores",
+  },
+  northAmerican_clubs_competition: {
+    singular: "CONCACAF Champions Cup",
+    plural: "CONCACAF Champions Cups",
+  },
+  northAmerican_cup: {
+    singular: "CONCACAF Gold Cup",
+    plural: "CONCACAF Gold Cups",
+  },
+  southAmerican_cup: {
+    singular: "Copa América",
+    plural: "Copa Américas",
+  },
+  BR_league: { singular: "Brazilian League", plural: "Brazilian Leagues" },
+  GB_league: { singular: "Premier League", plural: "Premier Leagues" },
+  ES_league: { singular: "La Liga", plural: "La Liga" },
+  DE_league: { singular: "Bundesliga", plural: "Bundesligas" },
+  IT_league: { singular: "Serie A", plural: "Serie A" },
+  PT_league: { singular: "Primeira Liga", plural: "Primeira Ligas" },
+  AR_league: { singular: "Argentine League", plural: "Argentine Leagues" },
+  BR_cup: { singular: "Copa do Brasil", plural: "Copa do Brasil" },
+  ES_cup: { singular: "Copa del Rey", plural: "Copa del Rey" },
+  BR_supercup: {
+    singular: "Brazilian Super Cup",
+    plural: "Brazilian Super Cups",
+  },
+};
+
+const ENGLISH_DEMONYMS: Record<Nationality, string> = {
+  BR: "Brazilian",
+  CV: "Cape Verdean",
+  SN: "Senegalese",
+  CI: "Ivorian",
+  MA: "Moroccan",
+  JP: "Japanese",
+  US: "American",
+  MX: "Mexican",
+  CA: "Canadian",
+  AR: "Argentine",
+  CO: "Colombian",
+  UY: "Uruguayan",
+  EC: "Ecuadorian",
+  PY: "Paraguayan",
+  CL: "Chilean",
+  BO: "Bolivian",
+  VE: "Venezuelan",
+  PE: "Peruvian",
+  PT: "Portuguese",
+  ES: "Spanish",
+  GB: "English",
+  FR: "French",
+  BE: "Belgian",
+  IT: "Italian",
+  DE: "German",
+  NL: "Dutch",
+  NO: "Norwegian",
+  CH: "Swiss",
+  SE: "Swedish",
+};
+
 export const getCompetitionName = ({
   length = 1,
   key,
+  locale = defaultLocale,
 }: GetLabelProps): string => {
   const [nationalityCode, compType, division] = key.split("_");
   const baseKey = `${nationalityCode}_${compType}` as CompetitionId;
-  const staticName = COMPETITION_NAMES[key] || COMPETITION_NAMES[baseKey];
+  const competitionNames =
+    locale === "en" ? ENGLISH_COMPETITION_NAMES : COMPETITION_NAMES;
+  const staticName = competitionNames[key] || competitionNames[baseKey];
   let baseName = "";
   if (staticName) {
     baseName = length === 1 ? staticName.singular : staticName.plural;
+  } else if (locale === "en") {
+    const typeName: Record<string, string> = {
+      league: "League",
+      cup: "Cup",
+      supercup: "Super Cup",
+    };
+    const demonym = ENGLISH_DEMONYMS[nationalityCode as Nationality];
+    const typeNameValue = typeName[compType];
+    if (!typeNameValue || !demonym) {
+      throw new Error(`Invalid competition id: ${key}`);
+    }
+    baseName = `${demonym} ${typeNameValue}`;
   } else {
     const baseType = COMPETITION_TYPES_MAP[compType];
     const nationalityData = NATIONALITIES_DATA[nationalityCode as Nationality];

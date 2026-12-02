@@ -39,7 +39,11 @@ export interface TransferNotification {
 }
 
 export type SimulationInterruptType =
-  "MATCH_DAY" | "PLAYER_INJURY" | "TRANSFER_OFFER" | "SUSPENSION";
+  | "MATCH_DAY"
+  | "PLAYER_INJURY"
+  | "TRANSFER_OFFER"
+  | "SUSPENSION"
+  | "SEASON_END";
 
 export interface SimulationInterrupt {
   stoppedAtDate: string;
@@ -74,6 +78,7 @@ export interface GameState {
   teams: Record<string, Team>;
   payrollSalaryDays: Record<string, number>;
   competitions: CompetitionState[];
+  competitionHistory?: Record<number, CompetitionState[]>;
   calendar: CalendarDay[];
   notifications: TransferNotification[];
   results: Match[];

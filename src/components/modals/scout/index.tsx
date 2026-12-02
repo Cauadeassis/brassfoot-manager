@@ -10,11 +10,12 @@ import { getMatchResult } from "../../../gameEngine/match/progression";
 import { CompetitionId } from "../../../types/competition";
 import { getCompetitionName } from "../../../filters/labels";
 import LastMatches from "../../lastMatches";
-import TacticsPanel from "../../tacticsPanel";
+import ModifiersPanel from "../../panels/Modifiers";
 import FootballField from "../../footballField";
 import { useWindowWidth } from "../../../hooks";
 import styles from "./scout.module.css";
-import tacticsStyles from "../../tacticsPanel/tacticsPanel.module.css";
+import modifiersStyles from "../../panels/Modifiers/modifiersPanel.module.css";
+import { useLocale, useTranslations } from "next-intl";
 
 const getLayoutMode = ({
   cardWidth = 700,
@@ -31,6 +32,8 @@ const getLayoutMode = ({
 };
 
 export default function ScoutModal() {
+  const locale = useLocale();
+  const t = useTranslations("scout");
   const activeScoutTeamId = useUIStore((state) => state.activeScoutTeamId);
   const closeScoutModal = useUIStore((state) => state.closeScoutModal);
   const calendar = useGameStore((state) => state.calendar);
@@ -78,14 +81,14 @@ export default function ScoutModal() {
   });
   const nationalLeagueName = (() => {
     try {
-      return getCompetitionName({ length: 1, key: competitionId });
+      return getCompetitionName({ length: 1, key: competitionId, locale });
     } catch (error) {
       console.error(error);
-      return "Liga Nacional";
+      return t("nationalLeague");
     }
   })();
 
-  const rankingLabel = isCardLayout ? "Pontuação" : "Pontuação no Ranking";
+  const rankingLabel = isCardLayout ? t("ranking") : t("rankingPoints");
 
   return (
     <section
@@ -105,8 +108,11 @@ export default function ScoutModal() {
             <div className={styles.teamMeta}>
               <p>
                 {position > 0
-                  ? `${position}º (${nationalLeagueName})`
-                  : `Sem posição (${nationalLeagueName})`}
+                  ? t("position", {
+                      position,
+                      competition: nationalLeagueName,
+                    })
+                  : t("noPosition", { competition: nationalLeagueName })}
               </p>
               <p>
                 {rankingLabel}: {Math.round(team.rankingScore)}
@@ -123,9 +129,9 @@ export default function ScoutModal() {
           <button
             type="button"
             onClick={closeScoutModal}
-            aria-label="Fechar scout"
+            aria-label={t("close")}
             className={styles.closeButton}
-            title="Fechar"
+            title={t("close")}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M6.75 6.75 17.25 17.25M17.25 6.75 6.75 17.25" />
@@ -138,13 +144,13 @@ export default function ScoutModal() {
             <FootballField team={team} playersMap={players} mode="mini" />
           </div>
           <aside>
-            <TacticsPanel
+            <ModifiersPanel
               modifiers={modifiers}
-              className={tacticsStyles.scoutTacticsPanel}
+              className={modifiersStyles.scoutModifiersPanel}
             />
             {!isCardLayout && (
               <section className={styles.formSection}>
-                <h3>Últimas partidas</h3>
+                <h3>{t("lastMatches")}</h3>
                 <LastMatches
                   results={lastMatchesResults}
                   size="large"

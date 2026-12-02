@@ -4,6 +4,7 @@ import { getStandings } from "../../../../gameEngine/managers/standings";
 import StandingsRow from "../../../../components/rows/standings";
 import { CompetitionId } from "../../../../types/competition";
 import { HistoryKey } from "../../../../types/team";
+import { useTranslations } from "next-intl";
 
 export interface DashBoardComponentProps {
   nationalLeagueId: CompetitionId;
@@ -15,6 +16,7 @@ const MiniStandings = ({
   nationalLeagueName,
   historyKey,
 }: DashBoardComponentProps) => {
+  const t = useTranslations("game");
   const teams = Object.values(useGameStore((state) => state.teams));
   const firstUnderscoreIndex = historyKey.indexOf("_");
   const season = Number(historyKey.substring(0, firstUnderscoreIndex));
@@ -38,9 +40,9 @@ const MiniStandings = ({
         <thead>
           <tr>
             <th>#</th>
-            <th>Clube</th>
-            <th>SG</th>
-            <th>PTS</th>
+            <th>{t("club")}</th>
+            <th>{t("goalDifference")}</th>
+            <th>{t("points")}</th>
           </tr>
         </thead>
         <tbody>

@@ -1,188 +1,262 @@
 import {
-  MatchEvent,
-  MatchState,
-  EventType,
+  EventLog,
+  EventTextSegment,
+  Foul,
   Intensity,
   IntensityMessages,
-  EventLog,
+  MatchEvent,
+  MatchSide,
+  Shot,
+  ShotMatchEvent,
 } from "../../../types/match";
 import {
-  PlayerRole,
-  PlayerStatistic,
-  PlayerStatistics,
-} from "../../../types/player";
-import eventMessages from "../../../data/eventMessages";
+  eventMessages,
+  EventMessageDefinition,
+  ShotOutcomeMessages,
+} from "../../../data/eventMessages";
+import { englishEventMessages } from "../../../data/eventMessages.en";
+import { AppLocale, defaultLocale } from "../../../i18n/locale";
 
-interface ProcessEventProperties {
-  event: MatchEvent;
-  state: MatchState;
+type MessageContext = Record<string, string>;
+type RandomSource = () => number;
+
+interface PresentMatchEventOptions {
+  homeShield?: string;
+  awayShield?: string;
+  random?: RandomSource;
+  locale?: AppLocale;
 }
 
-type NewEventHandler = (event: MatchEvent) => EventLog;
-
-interface EventDefinition {
-  handler: NewEventHandler;
-  stats?: Partial<Record<PlayerRole, PlayerStatistic>>;
+function getRandomIntensity(random: RandomSource): Intensity {
+  const roll = random();
+  if (roll < 0.4) return "low";
+  if (roll < 0.75) return "medium";
+  return "high";
 }
 
-interface EventsBuilderProperties {
-  event: MatchEvent;
-  icon: string;
-  text: string;
+function getRandomTemplate(
+  messages: IntensityMessages | string[],
+  random: RandomSource,
+): string {
+  const messagePool = Array.isArray(messages)
+    ? messages
+    : messages[getRandomIntensity(random)];
+
+  if (messagePool.length === 0) {
+    throw new Error("Cannot select a message from an empty message pool.");
+  }
+
+  return messagePool[Math.floor(random() * messagePool.length)];
 }
 
-interface GetRandomMessageProperties {
-  messages: IntensityMessages | string[];
-  assistant?: string;
-  shooter: string;
-  goalkeeper?: string;
-  intensity?: Intensity;
+function formatMessage(
+  template: string,
+  context: MessageContext,
+): EventTextSegment[] {
+  const segments: EventTextSegment[] = [];
+  const tokenPattern = /\{([^}]+)\}/g;
+  let lastIndex = 0;
+  let token: RegExpExecArray | null;
+
+  while ((token = tokenPattern.exec(template)) !== null) {
+    if (token.index > lastIndex) {
+      segments.push({ text: template.slice(lastIndex, token.index) });
+    }
+
+    const replacement = context[token[1]];
+    segments.push(
+      replacement
+        ? { text: replacement, emphasized: true }
+        : { text: token[0] },
+    );
+    lastIndex = tokenPattern.lastIndex;
+  }
+
+  if (lastIndex < template.length) {
+    segments.push({ text: template.slice(lastIndex) });
+  }
+
+  return segments;
 }
 
-function buildEventLog({
-  event,
-  icon,
-  text,
-}: EventsBuilderProperties): EventLog {
+function createEventLog(
+  event: Pick<MatchEvent, "minute" | "shield">,
+  definition: EventMessageDefinition,
+  context: MessageContext,
+  random: RandomSource,
+): EventLog {
   return {
     id: crypto.randomUUID(),
     minute: event.minute,
     shield: event.shield || null,
-    icon,
-    text,
+    icon: definition.icon,
+    text: formatMessage(
+      getRandomTemplate(definition.messages, random),
+      context,
+    ),
   };
 }
 
-function getRandomIntensity(): Intensity {
-  const intensityRoll = Math.random();
-  if (intensityRoll < 0.4) return "low";
-  if (intensityRoll < 0.75) return "medium";
-  return "high";
+function getShotMessageDefinition(
+  shot: Shot,
+  messages: typeof eventMessages,
+): ShotOutcomeMessages {
+  switch (shot.type) {
+    case "open_play":
+      return messages.shot.open_play[shot.result];
+    case "corner":
+      return messages.shot.corner[shot.result];
+    case "free_kick":
+      return messages.shot.free_kick[shot.result];
+  }
 }
 
-function getRandomMessage({
-  messages,
-  shooter,
-  assistant,
-  goalkeeper,
-  intensity,
-}: GetRandomMessageProperties): string {
-  const messagePool = Array.isArray(messages)
-    ? messages
-    : messages[intensity ?? getRandomIntensity()];
-
-  const selectedMessage =
-    messagePool[Math.floor(Math.random() * messagePool.length)];
-
-  return selectedMessage
-    .replaceAll("{shooter}", `<strong>${shooter}</strong>`)
-    .replaceAll(
-      "{assistant}",
-      assistant ? `<strong>${assistant}</strong>` : "{assistant}",
-    )
-    .replaceAll(
-      "{goalkeeper}",
-      goalkeeper ? `<strong>${goalkeeper}</strong>` : "{goalkeeper}",
-    );
+function presentShot(
+  event: ShotMatchEvent,
+  random: RandomSource,
+  messages: typeof eventMessages,
+): EventLog {
+  return createEventLog(
+    event,
+    getShotMessageDefinition(event.shot, messages),
+    {
+      shooter: event.shooter.name,
+      ...(event.assistant && { assistant: event.assistant.name }),
+      ...(event.goalkeeper && { goalkeeper: event.goalkeeper.name }),
+    },
+    random,
+  );
 }
 
-function createEventHandler(
-  messageKey: EventType,
-  icon: string,
-): NewEventHandler {
-  return function handleEvent(event) {
-    const intensity = getRandomIntensity();
-    return buildEventLog({
+function presentFoul(
+  event: Extract<MatchEvent, { type: "foul" }>,
+  {
+    homeShield,
+    awayShield,
+    random,
+    locale,
+    messages,
+  }: Required<PresentMatchEventOptions> & { messages: typeof eventMessages },
+): EventLog[] {
+  const { foul } = event;
+  const logs = [
+    createEventLog(
       event,
-      icon,
-      text: getRandomMessage({
-        messages: eventMessages[messageKey],
-        shooter: event.shooter?.name ?? "Jogador",
-        ...(event.goalkeeper && { goalkeeper: event.goalkeeper.name }),
-        ...(event.assistant && { assistant: event.assistant.name }),
-        intensity,
-      }),
-    });
+      { icon: "⚠️", messages: [messages.foul.awarded[foul.setPiece]] },
+      {
+        playerCommitted: foul.playerCommitted.name,
+        playerSuffered: foul.playerSuffered.name,
+      },
+      random,
+    ),
+  ];
+
+  if (foul.card) {
+    const side: MatchSide = event.side === "home" ? "away" : "home";
+    logs.push(
+      createEventLog(
+        {
+          minute: event.minute,
+          shield: (side === "home" ? homeShield : awayShield) ?? event.shield,
+        },
+        messages.card[foul.card],
+        { player: foul.playerCommitted.name },
+        random,
+      ),
+    );
+  }
+
+  logs.push(
+    createEventLog(
+      event,
+      {
+        icon: getFoulOutcomeIcon(foul),
+        messages: [getFoulOutcomeMessage(foul, messages)],
+      },
+      {
+        playerSuffered: foul.playerSuffered.name,
+        goalkeeper:
+          foul.goalkeeper?.name ?? (locale === "en" ? "goalkeeper" : "goleiro"),
+      },
+      random,
+    ),
+  );
+
+  return logs;
+}
+
+function getFoulOutcomeMessage(
+  foul: Foul,
+  messages: typeof eventMessages,
+): string {
+  return foul.setPiece === "penalty"
+    ? messages.foul.outcome.penalty[foul.outcome]
+    : messages.foul.outcome.free_kick[foul.outcome];
+}
+
+function getFoulOutcomeIcon(foul: Foul): string {
+  switch (foul.outcome) {
+    case "missed":
+      return "❌";
+    case "blocked":
+      return "🧱";
+    case "saved":
+      return "🧤";
+    case "goal":
+      return "⚽";
+  }
+}
+
+function assertNever(value: never): never {
+  throw new Error(`Unsupported match event: ${JSON.stringify(value)}`);
+}
+
+export function presentMatchEvent(
+  event: MatchEvent,
+  options: PresentMatchEventOptions = {},
+): EventLog[] {
+  const {
+    homeShield,
+    awayShield,
+    random = Math.random,
+    locale = defaultLocale,
+  } = options;
+  const messages = locale === "en" ? englishEventMessages : eventMessages;
+  const resolvedOptions = {
+    homeShield: homeShield ?? event.shield,
+    awayShield: awayShield ?? event.shield,
+    random,
+    locale,
+    messages,
   };
-}
 
-export const EVENT_CONFIG: Record<EventType, EventDefinition> = {
-  goal: {
-    handler: createEventHandler("goal", "⚽"),
-    stats: { shooter: "goals", assistant: "assists" },
-  },
-  corner_goal: {
-    handler: createEventHandler("corner_goal", "⚽"),
-    stats: { shooter: "goals", assistant: "assists" },
-  },
-  shot_missed: { handler: createEventHandler("shot_missed", "❌") },
-  corner_missed: { handler: createEventHandler("corner_missed", "❌") },
-  corner_defended: {
-    handler: createEventHandler("corner_defended", "🧤"),
-    stats: { goalkeeper: "defenses" },
-  },
-  yellow_card: {
-    handler: createEventHandler("yellow_card", "🟨"),
-    stats: { shooter: "yellowCards" },
-  },
-  red_card: {
-    handler: createEventHandler("red_card", "🟥"),
-    stats: { shooter: "redCards" },
-  },
-  shot_defended_corner: {
-    handler: createEventHandler("shot_defended_corner", "🧤"),
-    stats: { goalkeeper: "defenses" },
-  },
-  shot_defended_caught: {
-    handler: createEventHandler("shot_defended_caught", "🧤"),
-    stats: { goalkeeper: "defenses" },
-  },
-  substitution: {
-    handler: createEventHandler("substitution", "🔄"),
-  },
-};
-
-function incrementShot(event: MatchEvent, state: MatchState) {
-  if (event.side === "home") state.statistics.shots.home++;
-  else state.statistics.shots.away++;
-}
-
-function incrementGoal(event: MatchEvent, state: MatchState) {
-  if (event.side === "home") state.statistics.goals.home++;
-  else state.statistics.goals.away++;
-}
-
-const eventProcessors: Partial<
-  Record<EventType, (event: MatchEvent, state: MatchState) => void>
-> = {
-  shot_defended_caught: incrementShot,
-  shot_defended_corner: incrementShot,
-  corner_defended: incrementShot,
-  shot_missed: incrementShot,
-  corner_missed: incrementShot,
-  goal: (event, state) => {
-    incrementShot(event, state);
-    incrementGoal(event, state);
-  },
-  corner_goal: (event, state) => {
-    incrementShot(event, state);
-    incrementGoal(event, state);
-  },
-};
-
-export function processEvent({
-  event,
-  state,
-  homeShield,
-  awayShield,
-}: ProcessEventProperties & {
-  homeShield?: string;
-  awayShield?: string;
-}): EventLog | null {
-  eventProcessors[event.type]?.(event, state);
-  const shield = event.side === "home" ? homeShield : awayShield;
-  const eventWithShield = Object.assign({}, event, { shield });
-
-  const handler = EVENT_CONFIG[event.type]?.handler;
-  return handler ? handler(eventWithShield) : null;
+  switch (event.type) {
+    case "shot":
+      return [presentShot(event, random, messages)];
+    case "foul":
+      return presentFoul(event, resolvedOptions);
+    case "card":
+      return [
+        createEventLog(
+          event,
+          messages.card[event.card],
+          { player: event.player.name },
+          random,
+        ),
+      ];
+    case "substitution":
+      return [
+        createEventLog(
+          event,
+          messages.substitution,
+          {
+            playerOut: event.playerOut.name,
+            playerIn: event.playerIn.name,
+          },
+          random,
+        ),
+      ];
+    default:
+      return assertNever(event);
+  }
 }

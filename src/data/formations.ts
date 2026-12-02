@@ -16,6 +16,37 @@ interface FormationDetails {
   slots: Slots;
 }
 
+export interface getPlayerCoordinatesProps {
+  formation: FormationType;
+  playStyle: PlayStyle;
+  inverted?: boolean;
+}
+
+function applyCoordinatePhysics(
+  baseValue: number,
+  maxVariance: number,
+  invert: boolean = false,
+): number {
+  const value = invert ? 100 - baseValue : baseValue;
+  const variance = Math.random() * maxVariance - maxVariance;
+  const finalValue = Math.max(0, Math.min(100, value + variance));
+  return Number(finalValue.toFixed(2));
+}
+
+/* export function getPlayerCoordinates({
+  formation,
+  playStyle,
+  inverted = false,
+}: getPlayerCoordinatesProps): Omit<PlayerSlot[], "role"> {
+  const formationData = FORMATIONS_DATA[formation];
+  if (!formationData) throw new Error(`Formação ${formation} não encontrada.`);
+  const slots = formationData.slots[playStyle];
+  return slots.map((slot) => ({
+    x: applyCoordinatePhysics(slot.x, 4, inverted),
+    y: applyCoordinatePhysics(slot.y, 10, inverted),
+  }));
+} */
+
 type FormationsData = Record<FormationType, FormationDetails>;
 const GK = [{ x: 50, y: 88, role: "GK" }] as PlayerSlot[];
 const baseDefenders = [

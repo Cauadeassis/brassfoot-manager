@@ -1,22 +1,13 @@
-import {
-  PlayerRole,
-  PlayerStatistic,
-  PlayerStatistics,
-} from "../../types/player";
+import { PlayerStatistic, PlayerStatistics } from "../../types/player";
 import { CalendarDay, GameState } from "../../types/state";
 import { HistoryKey, TeamStatistic, TeamStatistics } from "../../types/team";
-import {
-  Match,
-  MatchEvent,
-  EventType,
-  Result,
-  MatchTeams,
-} from "../../types/match";
-import { EVENT_CONFIG } from "./events/manager";
+import { Match, MatchEvent, Result, MatchTeams } from "../../types/match";
+import { getPlayerEventEffects } from "./events/effects";
 import { Player } from "../../types/player";
 import { Team } from "../../types/team";
 import { CompetitionId } from "../../types/competition";
 import COMPETITIONS from "../../data/competitions";
+import { applyPlayerInjury, recoverPlayerFromInjury } from "../player";
 
 export interface MatchResultPayload {
   matchId: string;
@@ -28,11 +19,6 @@ export interface MatchResultPayload {
 interface GetTeamStatDeltasProps {
   goalsFor: number;
   goalsAgainst: number;
-}
-
-interface GetPlayerStatDeltasProps {
-  eventType: EventType;
-  role: PlayerRole;
 }
 
 interface UpdateTeamsStatisticsProps {
@@ -47,6 +33,7 @@ interface UpdateTeamsStatisticsProps {
 interface UpdatePlayerAppearances {
   homeTeam: Team;
   awayTeam: Team;
+  events: MatchEvent[];
   players: Record<string, Player>;
   historyKey: HistoryKey;
   season: number;
@@ -55,8 +42,7 @@ interface UpdatePlayerAppearances {
 
 interface ApplyPlayerDeltasProps {
   playerId: string;
-  role: PlayerRole;
-  eventType: EventType;
+  statistic: PlayerStatistic;
   players: Record<string, Player>;
   historyKey: HistoryKey;
   season: number;
@@ -300,6 +286,25 @@ export const emptyBaseStatistics: Pick<
   redCards: 0,
 };
 
+export const progressPlayerInjuries = (
+  players: Record<string, Player>,
+): void => {
+  const dailyRecovery = 1 / 7;
+
+  Object.values(players).forEach((player) => {
+    if (!player.injury) return;
+
+    const remainingWeeks = Math.max(
+      0,
+      player.injury.remainingWeeks - dailyRecovery,
+    );
+    players[player.id] =
+      remainingWeeks < 1e-8
+        ? recoverPlayerFromInjury({ player })
+        : { ...player, injury: { ...player.injury, remainingWeeks } };
+  });
+};
+
 const initPlayerHistory = ({
   player,
   historyKey,
@@ -387,26 +392,27 @@ const updateTeamsStatistics = ({
   );
 };
 
-export const getPlayerStatDeltas = ({
-  eventType,
-  role,
-}: GetPlayerStatDeltasProps): Partial<PlayerStatistics> => {
-  const deltas: Partial<Record<string, number>> = {};
-  const statisticKey = EVENT_CONFIG[eventType]?.stats?.[role];
-  if (statisticKey) deltas[statisticKey] = 1;
-  return deltas;
-};
-
 const updatePlayersAppearances = ({
   homeTeam,
   awayTeam,
+  events,
   players,
   historyKey,
   season,
   competitionId,
 }: UpdatePlayerAppearances): void => {
-  [homeTeam, awayTeam].forEach((team: Team) => {
-    team.squad.starterIds.forEach((playerId) => {
+  [
+    { team: homeTeam, side: "home" },
+    { team: awayTeam, side: "away" },
+  ].forEach(({ team, side }) => {
+    const participants = new Set(team.squad.starterIds);
+    events.forEach((event) => {
+      if (event.type === "substitution" && event.side === side) {
+        participants.add(event.playerIn.id);
+      }
+    });
+
+    participants.forEach((playerId) => {
       const player = players[playerId];
       if (player) {
         initPlayerHistory({
@@ -424,8 +430,7 @@ const updatePlayersAppearances = ({
 
 const applyPlayerDeltas = ({
   playerId,
-  role,
-  eventType,
+  statistic,
   players,
   historyKey,
   season,
@@ -453,16 +458,11 @@ const applyPlayerDeltas = ({
     }
   }
 
-  const playerDeltas = getPlayerStatDeltas({ eventType, role });
   const stats = targetPlayer.history[historyKey];
 
   if (!stats) throw new Error(`Invalid historyKey for player: ${historyKey}`);
 
-  Object.entries(playerDeltas).forEach(([key, value]) => {
-    if (value) {
-      (stats as any)[key] += value;
-    }
-  });
+  (stats as any)[statistic] += 1;
 };
 
 const processMatchEvents = ({
@@ -474,16 +474,13 @@ const processMatchEvents = ({
   homeTeam,
   awayTeam,
 }: ProcessMatchEventsProps): void => {
-  const roles = ["shooter", "assistant", "goalkeeper"] as PlayerRole[];
   events.forEach((matchEvent) => {
-    roles.forEach((role) => {
-      const playerEventData = matchEvent[role];
-      if (playerEventData) {
-        try {
+    getPlayerEventEffects(matchEvent).forEach((effect) => {
+      try {
+        if (effect.type === "statistic") {
           applyPlayerDeltas({
-            playerId: playerEventData.id,
-            role,
-            eventType: matchEvent.type,
+            playerId: effect.playerId,
+            statistic: effect.statistic,
             players,
             historyKey,
             season,
@@ -491,9 +488,17 @@ const processMatchEvents = ({
             homeTeam,
             awayTeam,
           });
-        } catch (error) {
-          console.error(error);
+        } else {
+          const injuredPlayer = players[effect.playerId];
+          if (injuredPlayer && !injuredPlayer.injury) {
+            players[injuredPlayer.id] = applyPlayerInjury({
+              player: injuredPlayer,
+              injury: effect.injury,
+            });
+          }
         }
+      } catch (error) {
+        console.error(error);
       }
     });
   });
@@ -552,6 +557,7 @@ export const processMatchResults = ({
     updatePlayersAppearances({
       homeTeam,
       awayTeam,
+      events,
       players: gameState.players,
       historyKey,
       season: gameState.season,

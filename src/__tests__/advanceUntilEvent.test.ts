@@ -1,5 +1,45 @@
 import useGameStore from "../stores/useGameStore";
 import { advanceCurrentDay } from "../gameEngine/calendar/advance";
+import { GameState } from "../types/state";
+import { Match } from "../types/match";
+
+jest.mock("../gameEngine/match/orchestrator", () => ({
+  simulateCPUMatches: jest.fn(
+    ({ pendingMatches }: { pendingMatches: Match[] }) =>
+      pendingMatches.map((match) => ({
+        matchId: match.id,
+        homeGoals: 0,
+        awayGoals: 0,
+        events: [],
+      })),
+  ),
+}));
+
+jest.mock("../gameEngine/match/progression", () => ({
+  processMatchResults: jest.fn(
+    ({
+      gameState,
+      payload,
+    }: {
+      gameState: GameState;
+      payload: { matchId: string };
+    }) => {
+      const match = gameState.calendar
+        .flatMap((day) => day.matches)
+        .find((candidate) => candidate.id === payload.matchId);
+      if (match) match.simulated = true;
+    },
+  ),
+  progressPlayerInjuries: jest.fn(),
+}));
+
+jest.mock("../gameEngine/generators/season", () => ({
+  __esModule: true,
+  default: jest.fn(() => ({
+    calendar: [{ date: "2027-01-01", matches: [], events: [] }],
+    competitions: [],
+  })),
+}));
 
 describe("advanceUntilEventOrMatch", () => {
   beforeEach(() => {
@@ -104,6 +144,80 @@ describe("advanceUntilEventOrMatch", () => {
       isTransferListed: false,
     });
     expect(useGameStore.getState().payrollSalaryDays).toEqual({});
+    expect(useGameStore.getState().competitionHistory).toEqual({});
+  });
+
+  it("archives the season and starts the next year after the final match", () => {
+    useGameStore.setState({
+      currentDate: "2026-12-31",
+      season: 2026,
+      calendar: [
+        {
+          date: "2026-12-20",
+          matches: [
+            {
+              id: "last-match",
+              competitionId: "BR_league_A",
+              round: 1,
+              homeTeamId: "user-team",
+              awayTeamId: "opponent",
+              date: "2026-12-20",
+              simulated: true,
+              accelerated: false,
+              goals: { home: 2, away: 1 },
+            },
+          ],
+        },
+      ] as any,
+      competitions: [],
+      competitionHistory: {},
+    });
+
+    const result = useGameStore.getState().advanceUntilEventOrMatch();
+
+    expect(result.reason).toBe("SEASON_END");
+    expect(useGameStore.getState().season).toBe(2027);
+    expect(useGameStore.getState().currentDate).toBe("2027-01-01");
+  });
+
+  it("simulates remaining CPU matches before ending the season", () => {
+    useGameStore.setState({
+      currentDate: "2026-01-01",
+      season: 2026,
+      teams: {
+        "user-team": { id: "user-team", squad: { playerIds: [] } },
+        opponent: { id: "opponent", squad: { playerIds: [] } },
+        "cpu-opponent": { id: "cpu-opponent", squad: { playerIds: [] } },
+      } as any,
+      calendar: [
+        {
+          date: "2026-01-02",
+          matches: [
+            {
+              id: "cpu-match",
+              competitionId: "BR_league_A",
+              round: 1,
+              homeTeamId: "opponent",
+              awayTeamId: "cpu-opponent",
+              date: "2026-01-02",
+              simulated: false,
+              accelerated: false,
+              goals: { home: 0, away: 0 },
+            },
+          ],
+        },
+      ] as any,
+      competitions: [],
+      competitionHistory: {},
+    });
+
+    const result = useGameStore.getState().advanceUntilEventOrMatch();
+
+    expect(result.reason).toBe("SEASON_END");
+    expect(useGameStore.getState().season).toBe(2027);
+    expect(useGameStore.getState().calendar).toEqual([
+      { date: "2027-01-01", matches: [], events: [] },
+    ]);
   });
 
   it("toggles transfer listing for the user's player", () => {

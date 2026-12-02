@@ -1,6 +1,7 @@
 import React from "react";
 import { Result } from "../../types/match";
 import styles from "./lastMatches.module.css";
+import { useTranslations } from "next-intl";
 
 interface LastMatchesProps {
   results: Result[];
@@ -14,17 +15,12 @@ const resultLabels: Record<Result, string> = {
   defeat: "D",
 };
 
-const resultTitles: Record<Result, string> = {
-  win: "Vitória",
-  draw: "Empate",
-  defeat: "Derrota",
-};
-
 export default function LastMatches({
   results,
   size = "small",
   showLabels = false,
 }: LastMatchesProps) {
+  const t = useTranslations("lastMatches");
   const matches: (Result | undefined)[] = [
     ...results.slice(0, 5),
     ...Array(Math.max(0, 5 - results.length)).fill(undefined),
@@ -36,8 +32,8 @@ export default function LastMatches({
         <span
           key={`${result ?? "empty"}-${index}`}
           className={result ? styles[result] : styles.empty}
-          title={result ? resultTitles[result] : "Sem partida"}
-          aria-label={result ? resultTitles[result] : "Sem partida"}
+          title={result ? t(result) : t("noMatch")}
+          aria-label={result ? t(result) : t("noMatch")}
         >
           {showLabels && result ? resultLabels[result] : null}
         </span>

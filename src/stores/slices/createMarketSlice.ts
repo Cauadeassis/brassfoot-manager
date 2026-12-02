@@ -18,6 +18,7 @@ export const createMarketSlice: StateCreator<
   acceptOffer: (index) => {
     const offer = get().notifications[index];
     if (!offer) return;
+    let offerExpired = false;
     let result: ReturnType<typeof evaluateTransferProposal> = {
       status: "rejected",
       message: "A oferta expirou ou não pôde ser processada.",
@@ -31,6 +32,7 @@ export const createMarketSlice: StateCreator<
         offer.expiresAt < draft.currentDate ||
         !offer.contractOffer
       ) {
+        offerExpired = true;
         result.message = "A oferta expirou.";
         gameState.notifications.splice(index, 1);
         return;
@@ -48,7 +50,11 @@ export const createMarketSlice: StateCreator<
       gameState.notifications.splice(index, 1);
     });
     toast({
-      message: result.message,
+      messageKey: offerExpired
+        ? "marketOfferExpired"
+        : result.status === "accepted"
+          ? "transferProposalAccepted"
+          : "transferProposalRejected",
       type: result.status === "accepted" ? "ok" : "info",
     });
   },
@@ -66,9 +72,11 @@ export const createMarketSlice: StateCreator<
           draft: gameState as unknown as GameState,
           transferOffer,
         });
-        if (message) toast({ message, type: "ok" });
-      } catch (error: any) {
-        toast({ message: error.message, type: "error" });
+        if (message)
+          toast({ messageKey: "transferProposalAccepted", type: "ok" });
+      } catch (error) {
+        console.error("Could not complete the transfer.", error);
+        toast({ messageKey: "marketTransferError", type: "error" });
       }
     }),
 
@@ -90,7 +98,7 @@ export const createMarketSlice: StateCreator<
         gameState.notifications.push(newOffer);
       });
       toast({
-        message: "Nova proposta de transferência recebida.",
+        messageKey: "marketOfferReceived",
         type: "info",
       });
     }
@@ -113,7 +121,7 @@ export const createMarketSlice: StateCreator<
       player.currentTeamId !== userTeamId
     ) {
       toast({
-        message: "Só é possível alterar o mercado de jogadores do seu clube.",
+        messageKey: "marketListingUnavailable",
         type: "error",
       });
       return;
@@ -128,9 +136,9 @@ export const createMarketSlice: StateCreator<
       };
     });
     toast({
-      message: player.market?.isTransferListed
-        ? "Jogador removido da lista de transferências."
-        : "Jogador listado para transferência.",
+      messageKey: player.market?.isTransferListed
+        ? "marketPlayerRemoved"
+        : "marketPlayerListed",
       type: "ok",
     });
   },
@@ -160,7 +168,10 @@ export const createMarketSlice: StateCreator<
       });
     });
     toast({
-      message: result.message,
+      messageKey:
+        result.status === "accepted"
+          ? "transferProposalAccepted"
+          : "transferProposalRejected",
       type: result.status === "accepted" ? "ok" : "info",
     });
     return result;

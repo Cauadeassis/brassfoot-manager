@@ -13,19 +13,31 @@ import { PositionBadge, NationalityBadge, OverallBadge } from "../../badges";
 import ShirtIcon from "../../football-badges/shirts";
 import { getLayoutMode } from "../../../app/(game)/dashboard/_components/matchList";
 import styles from "./player.module.css";
+import { useLocale, useTranslations } from "next-intl";
+import type { AppLocale } from "../../../i18n/locale";
 
-const SKILL_LABELS: Record<Skill, string> = {
-  shooting: "Finalização",
-  vision: "Visão",
-  physical: "Físico",
-  dribbling: "Drible",
-  defense: "Defesa",
-  reflexes: "Reflexos",
+const SKILL_LABEL_KEYS: Record<
+  Skill,
+  | "skillShooting"
+  | "skillVision"
+  | "skillPhysical"
+  | "skillDribbling"
+  | "skillDefense"
+  | "skillReflexes"
+> = {
+  shooting: "skillShooting",
+  vision: "skillVision",
+  physical: "skillPhysical",
+  dribbling: "skillDribbling",
+  defense: "skillDefense",
+  reflexes: "skillReflexes",
 };
 
-function formatDate(date: string): string {
-  const [year, month, day] = date.split("-");
-  return `${day}/${month}/${year}`;
+function formatDate(date: string, locale: string): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Intl.DateTimeFormat(locale).format(
+    new Date(Date.UTC(year, month - 1, day)),
+  );
 }
 
 function getRemainingContractMonths(
@@ -37,15 +49,24 @@ function getRemainingContractMonths(
   return Math.max(0, (endYear - currentYear) * 12 + endMonth - currentMonth);
 }
 
-function getCompetitionLabel(competitionId: string): string {
+function getCompetitionLabel(
+  competitionId: string,
+  locale: string,
+  fallback: string,
+): string {
   try {
-    return getCompetitionName({ key: competitionId as CompetitionId });
+    return getCompetitionName({
+      key: competitionId as CompetitionId,
+      locale: locale as AppLocale,
+    });
   } catch {
-    return competitionId;
+    return fallback;
   }
 }
 
 export default function PlayerModal() {
+  const locale = useLocale();
+  const t = useTranslations("player");
   const modalRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const playerId = useUIStore((state) => state.activePlayerId);
@@ -85,6 +106,9 @@ export default function PlayerModal() {
 
   if (!playerId || !player) return null;
 
+  const nationalityName =
+    new Intl.DisplayNames(locale, { type: "region" }).of(player.nationality) ??
+    player.nationality;
   const team = player.currentTeamId ? teams[player.currentTeamId] : undefined;
   const market = player.market ?? {
     isTransferListed: false,
@@ -145,29 +169,33 @@ export default function PlayerModal() {
               <span
                 className={styles.identityFlag}
                 role="img"
-                aria-label={`Nacionalidade: ${player.nationality}`}
+                aria-label={t("nationality", {
+                  nationality: nationalityName,
+                })}
               >
                 <NationalityBadge nationality={player.nationality} />
               </span>
               <span
                 className={styles.identityOverall}
-                aria-label={`Overall ${player.overall}`}
+                aria-label={t("overall", { overall: player.overall })}
               >
                 <OverallBadge overall={player.overall} />
               </span>
             </div>
             <div className={styles.identityMeta}>
               <PositionBadge position={position} />
-              <strong>N° {shirtNumber ?? "—"}</strong>
-              <strong>{team?.name ?? "Time"}</strong>
+              <strong>
+                {t("shirtNumber", { number: shirtNumber ?? "—" })}
+              </strong>
+              <strong>{team?.name ?? t("fallbackTeam")}</strong>
             </div>
           </div>
           <button
             type="button"
             ref={closeButtonRef}
             onClick={closePlayerModal}
-            aria-label="Fechar visualização do jogador"
-            title="Fechar"
+            aria-label={t("closeView")}
+            title={t("close")}
           >
             <span aria-hidden="true">×</span>
           </button>
@@ -176,88 +204,117 @@ export default function PlayerModal() {
         {/* Só esta área rola; o <header> fica fixo no topo. */}
         <div>
           <main>
-            <section className={styles.overview} aria-label="Dados do jogador">
+            <section className={styles.overview} aria-label={t("playerData")}>
               <div>
-                <span>Idade</span>
-                <strong>{player.age} anos</strong>
+                <span>{t("age")}</span>
+                <strong>{t("yearsOld", { count: player.age })}</strong>
               </div>
               <div>
-                <span>Valor estimado</span>
-                <strong>R$ {formatMoney(player.value)}</strong>
+                <span>{t("estimatedValue")}</span>
+                <strong>
+                  {t("moneyValue", {
+                    value: formatMoney(player.value, 1, locale),
+                  })}
+                </strong>
               </div>
               <div>
-                <span>Stamina</span>
+                <span>{t("stamina")}</span>
                 <strong>{Math.round(player.stamina)}%</strong>
               </div>
             </section>
 
             <section className={styles.section} aria-labelledby="skills-title">
               <div className={styles.skillList}>
-                {(Object.entries(player.currentSkills) as [Skill, number][]).map(
-                  ([skill, currentValue]) => {
-                    const potentialValue =
-                      player.potentialSkills[
-                        skill as keyof typeof player.potentialSkills
-                      ] ?? currentValue;
-                    const current = Math.max(0, Math.min(100, currentValue));
-                    const potential = Math.max(0, Math.min(100, potentialValue));
+                {(
+                  Object.entries(player.currentSkills) as [Skill, number][]
+                ).map(([skill, currentValue]) => {
+                  const potentialValue =
+                    player.potentialSkills[
+                      skill as keyof typeof player.potentialSkills
+                    ] ?? currentValue;
+                  const current = Math.max(0, Math.min(100, currentValue));
+                  const potential = Math.max(0, Math.min(100, potentialValue));
 
-                    return (
-                      <div className={styles.skillRow} key={skill}>
-                        <span className={styles.skillName}>
-                          {SKILL_LABELS[skill]}
-                        </span>
-                        <div
-                          className={styles.skillTrack}
-                          role="img"
-                          aria-label={`${SKILL_LABELS[skill]}: atual ${currentValue}, potencial ${potentialValue}`}
-                        >
-                          <span
-                            className={styles.skillPotential}
-                            style={{
-                              bottom: `${current}%`,
-                              height: `${Math.max(0, potential - current)}%`,
-                            }}
-                          />
-                          <span
-                            className={styles.skillCurrent}
-                            style={{ height: `${current}%` }}
-                          />
-                        </div>
-                        <span className={styles.skillValues}>
-                          {currentValue}
-                          <span aria-hidden="true"> / {potentialValue}</span>
-                        </span>
+                  return (
+                    <div className={styles.skillRow} key={skill}>
+                      <span className={styles.skillName}>
+                        {t(SKILL_LABEL_KEYS[skill])}
+                      </span>
+                      <div
+                        className={styles.skillTrack}
+                        role="img"
+                        aria-label={t("currentPotential", {
+                          skill: t(SKILL_LABEL_KEYS[skill]),
+                          current: currentValue,
+                          potential: potentialValue,
+                        })}
+                      >
+                        <span
+                          className={styles.skillPotential}
+                          style={{
+                            bottom: `${current}%`,
+                            height: `${Math.max(0, potential - current)}%`,
+                          }}
+                        />
+                        <span
+                          className={styles.skillCurrent}
+                          style={{ height: `${current}%` }}
+                        />
                       </div>
-                    );
-                  },
-                )}
+                      <span className={styles.skillValues}>
+                        {currentValue}
+                        <span aria-hidden="true"> / {potentialValue}</span>
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </section>
 
             {historyEntries.length > 0 && (
-              <section className={styles.section} aria-labelledby="history-title">
-                <h3 id="history-title">Histórico</h3>
+              <section
+                className={styles.section}
+                aria-labelledby="history-title"
+              >
+                <h3 id="history-title">{t("history")}</h3>
                 <div className={styles.recordList}>
                   {historyEntries.map(([historyKey, stats]) => {
                     const separator = historyKey.indexOf("_");
                     const season = historyKey.slice(0, separator);
                     const competitionId = historyKey.slice(separator + 1);
-                    const contributions =
-                      stats.role === "attacker"
-                        ? `${stats.goals} gols · ${stats.assists} assistências`
-                        : `${stats.defenses} defesas`;
+                    const details: string[] = [];
+                    if (stats.matchesPlayed > 0) {
+                      details.push(
+                        t("matchesPlayed", { count: stats.matchesPlayed }),
+                      );
+                    }
+                    if (stats.role === "attacker") {
+                      if (stats.goals > 0)
+                        details.push(t("goals", { count: stats.goals }));
+                      if (stats.assists > 0)
+                        details.push(t("assists", { count: stats.assists }));
+                    } else if (stats.defenses > 0)
+                      details.push(t("saves", { count: stats.defenses }));
+                    if (stats.yellowCards > 0)
+                      details.push(
+                        t("yellowCards", { count: stats.yellowCards }),
+                      );
+                    if (stats.redCards > 0)
+                      details.push(t("redCards", { count: stats.redCards }));
 
                     return (
                       <div className={styles.recordRow} key={historyKey}>
                         <strong>
-                          {season} · {getCompetitionLabel(competitionId)}
+                          {season} ·{" "}
+                          {getCompetitionLabel(
+                            competitionId,
+                            locale,
+                            t("unknownCompetition"),
+                          )}
                         </strong>
-                        <span>
-                          {stats.matchesPlayed} jogos · {contributions} ·{" "}
-                          {stats.yellowCards} amarelos · {stats.redCards}{" "}
-                          vermelhos
-                        </span>
+                        {details.length > 0 && (
+                          <span>{details.join(" · ")}</span>
+                        )}
                         {teams[stats.teamId] && (
                           <small>{teams[stats.teamId].name}</small>
                         )}
@@ -273,11 +330,17 @@ export default function PlayerModal() {
                 className={styles.section}
                 aria-labelledby="trophies-title"
               >
-                <h3 id="trophies-title">Troféus</h3>
+                <h3 id="trophies-title">{t("trophies")}</h3>
                 <div className={styles.recordList}>
                   {trophyEntries.map(([competitionId, years]) => (
                     <div className={styles.recordRow} key={competitionId}>
-                      <strong>{getCompetitionLabel(competitionId)}</strong>
+                      <strong>
+                        {getCompetitionLabel(
+                          competitionId,
+                          locale,
+                          t("unknownCompetition"),
+                        )}
+                      </strong>
                       <span>
                         {years
                           ?.slice()
@@ -301,8 +364,8 @@ export default function PlayerModal() {
                   onClick={() => toggleTransferListing(player.id)}
                 >
                   {market.isTransferListed
-                    ? "Remover da lista de transferências"
-                    : "Listar para transferência"}
+                    ? t("removeFromTransferList")
+                    : t("addToTransferList")}
                 </button>
               </div>
             </footer>
@@ -310,7 +373,7 @@ export default function PlayerModal() {
           {player.contract && (
             <footer aria-labelledby="contract-title">
               <div className={styles.flexDiv}>
-                <h3 id="contract-title">Contrato:</h3>
+                <h3 id="contract-title">{t("contractTitle")}</h3>
                 <strong
                   className={
                     isContractActive(player.contract, currentDate)
@@ -319,28 +382,29 @@ export default function PlayerModal() {
                   }
                 >
                   {isContractActive(player.contract, currentDate)
-                    ? "Ativo"
+                    ? t("active")
                     : currentDate < player.contract.startDate
-                      ? "A iniciar"
-                      : "Expirado"}
+                      ? t("upcoming")
+                      : t("expired")}
                 </strong>
               </div>
               {player.contract ? (
                 <div className={styles.contractDetails}>
                   <span>
-                    {formatDate(player.contract.startDate)} –{" "}
-                    {formatDate(player.contract.endDate)}
+                    {formatDate(player.contract.startDate, locale)} –{" "}
+                    {formatDate(player.contract.endDate, locale)}
                   </span>
                   <span>
-                    {remainingContractMonths}{" "}
-                    {remainingContractMonths === 1
-                      ? "mês restante"
-                      : "meses restantes"}
+                    {t("monthsRemaining", { count: remainingContractMonths })}
                   </span>
-                  <span>Salário: R$ {formatMoney(player.contract.salary)}</span>
+                  <span>
+                    {t("salary", {
+                      salary: formatMoney(player.contract.salary, 1, locale),
+                    })}
+                  </span>
                 </div>
               ) : (
-                <p className={styles.emptyMessage}>Sem contrato registrado.</p>
+                <p className={styles.emptyMessage}>{t("noContract")}</p>
               )}
             </footer>
           )}

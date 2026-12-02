@@ -1,0 +1,27 @@
+.tacticsControls {
+  display: flex;
+  gap: 12px;
+
+  select {
+    width: fit-content;
+    max-width: 100%;
+    padding: 8px 14px;
+    color: var(--text-main);
+    background: var(--bg-card);
+    border: 1px solid var(--border-accent);
+    cursor: pointer;
+    font-family: var(--font-head);
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+}
+
+.column {
+  flex-direction: column;
+}
+
+.flex {
+  flex-direction: row;
+  flex-wrap: wrap;
+}

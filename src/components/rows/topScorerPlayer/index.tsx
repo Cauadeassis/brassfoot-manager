@@ -7,6 +7,7 @@ import styles from "./topScorerPlayer.module.css";
 import MobilePlayerCard from "../mobilePlayer";
 import { LayoutMode } from "../../../app/(game)/transfers/page";
 import useUIStore from "../../../stores/useUIStore";
+import { useTranslations } from "next-intl";
 
 interface TopScorerRowProps {
   scorerPlayer: ScorerPlayer;
@@ -19,6 +20,8 @@ function TopScorerRow({
   index,
   layoutMode = "desktop",
 }: TopScorerRowProps) {
+  const tp = useTranslations("player");
+  const tr = useTranslations("teamRows");
   const openPlayerModal = useUIStore((state) => state.openPlayerModal);
   const stats = scorerPlayer.activeStats;
   const isAttacker = stats.role === "attacker";
@@ -39,18 +42,18 @@ function TopScorerRow({
               <>
                 {stats.goals > 0 && (
                   <span className={styles.playerGoals}>
-                    {stats.goals} {stats.goals === 1 ? "Gol" : "Gols"}
+                    {tp("goals", { count: stats.goals })}
                   </span>
                 )}
                 {stats.assists > 0 && (
                   <span className={styles.playerAssists}>
-                    {stats.assists} {stats.assists === 1 ? "Assist" : "Assists"}
+                    {tp("assists", { count: stats.assists })}
                   </span>
                 )}
               </>
             ) : (
               <span className={styles.playerGoals}>
-                {stats.defenses} Defesas
+                {tp("saves", { count: stats.defenses })}
               </span>
             )}
           </div>
@@ -78,7 +81,7 @@ function TopScorerRow({
           type="button"
           className={styles.playerNameButton}
           onClick={() => openPlayerModal(scorerPlayer.id)}
-          aria-label={`Ver detalhes de ${scorerPlayer.name}`}
+          aria-label={tr("viewPlayer", { name: scorerPlayer.name })}
         >
           {scorerPlayer.name}
         </button>

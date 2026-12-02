@@ -8,6 +8,7 @@ import styles from "./calendar.module.css";
 import useGameStore from "../../../stores/useGameStore";
 import { getMatchesByMonth } from "../../../gameEngine/match/state";
 import { Match } from "../../../types/match";
+import { useLocale, useTranslations } from "next-intl";
 
 function formatMonthKey(date: Date): string {
   return `${String(date.getMonth() + 1).padStart(2, "0")}-${date.getFullYear()}`;
@@ -19,6 +20,8 @@ function parseGameDate(isoDate: string): Date {
 }
 
 export default function CalendarPage() {
+  const locale = useLocale();
+  const t = useTranslations("calendar");
   const calendar = useGameStore((state) => state.calendar);
   const teams = useGameStore((state) => state.teams);
   const userTeamId = useGameStore((state) => state.userTeamId!);
@@ -43,10 +46,10 @@ export default function CalendarPage() {
     } catch {
       return {
         matches: [],
-        error: "Não foi possível carregar o calendário. Tente novamente.",
+        error: t("loadError"),
       };
     }
-  }, [calendar, userTeamId, monthKey]);
+  }, [calendar, userTeamId, monthKey, t]);
   const events: EventInput[] = useMemo(
     () =>
       matches.map((match) => {
@@ -91,7 +94,7 @@ export default function CalendarPage() {
         plugins={[dayGridPlugin]}
         initialView="dayGridMonth"
         initialDate={visibleMonth}
-        locale="pt-br"
+        locale={locale === "pt-BR" ? "pt-br" : "en"}
         headerToolbar={{ left: "prev", center: "title", right: "next" }}
         height="auto"
         fixedWeekCount={false}

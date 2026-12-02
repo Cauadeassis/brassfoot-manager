@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import useUIStore from "../../stores/useUIStore";
 import NATIONALITIES_DATA, { Nationality } from "../../data/nationalities";
 import useGameStore from "../../stores/useGameStore";
@@ -29,43 +30,20 @@ import {
 } from "../../gameEngine/team";
 import { GameState } from "../../types/state";
 import { VirtuosoGrid } from "react-virtuoso";
-const modalityMap = {
-  feminine: { icon: "♀️", label: "Feminino" },
-  masculine: { icon: "♂️", label: "Masculino" },
-};
-
-const teamTypeMap = {
-  club: "Clubes",
-  national: "Seleções",
-};
-
 export default function NewGame() {
   const [searchQuery, setSearchQuery] = useState("");
   const router = useRouter();
+  const locale = useLocale();
+  const t = useTranslations("newGame");
   const openModal = useUIStore((state) => state.openCardModal);
   const modality = useGameStore((state) => state.modality);
   const loadState = useGameStore((state) => state.loadState);
   const setModality = useGameStore((state) => state.setModality);
-  const handleOpenModalityModal = useCallback(() => {
-    openModal([
-      {
-        name: "Futebol Masculino",
-        icon: modalityMap.masculine.icon,
-        description:
-          "Assuma o comando dos maiores clubes e seleções do mundo na modalidade masculina.",
-        canCancel: true,
-        onConfirm: () => setModality({ modality: "masculine" }),
-      },
-      {
-        name: "Futebol Feminino",
-        icon: modalityMap.feminine.icon,
-        description:
-          "Escreva a história do futebol e construa a sua dinastia na modalidade feminina.",
-        canCancel: true,
-        onConfirm: () => setModality({ modality: "feminine" }),
-      },
-    ]);
-  }, [modality, openModal, setModality]);
+  const handleToggleModality = useCallback(() => {
+    setModality({
+      modality: modality === "masculine" ? "feminine" : "masculine",
+    });
+  }, [modality, setModality]);
 
   const teams = useMemo(() => {
     return Object.values(TEAMS).reduce(
@@ -105,7 +83,11 @@ export default function NewGame() {
       .filter((team) => {
         if (team.type !== teamType) return false;
         if (teamType === "club" && team.division !== division) return false;
-        if (!team.name.toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase())) {
+        if (
+          !team.name
+            .toLocaleLowerCase()
+            .includes(searchQuery.toLocaleLowerCase())
+        ) {
           return false;
         }
         if (nationality !== "all") {
@@ -158,6 +140,7 @@ export default function NewGame() {
         payrollSalaryDays: {},
         userTeamId: chosenTeam.id,
         competitions,
+        competitionHistory: {},
         calendar,
         notifications: [],
         results: [],
@@ -194,26 +177,26 @@ export default function NewGame() {
         <h1>
           BRASFOOT <strong>MANAGER</strong>
         </h1>
-        <p>Configure os filtros e escolha sua equipe para iniciar a carreira</p>
+        <p>{t("description")}</p>
         <button
           className={styles.modalitySwitcher}
-          onClick={handleOpenModalityModal}
+          onClick={handleToggleModality}
         >
-          {modalityMap[modality]?.label}
+          {t(modality)}
         </button>
       </header>
 
-      <FiltersContainer ariaLabel="Filtros de Equipe">
+      <FiltersContainer ariaLabel={t("filtersLabel")}>
         <FormInput
-          aria-label="Pesquisar time"
-          placeholder="Buscar time..."
+          aria-label={t("searchTeamLabel")}
+          placeholder={t("searchTeam")}
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
         />
 
         {1 + 1 === 3 && (
           <FormButton isActive={true} onClick={handleChangeTeamType}>
-            {teamTypeMap[teamType]}
+            {teamType === "club" ? t("clubs") : t("nationalTeams")}
           </FormButton>
         )}
 
@@ -227,7 +210,7 @@ export default function NewGame() {
           <>
             <FormSelect
               value={nationality}
-              options={getNationalityOptions({ region })}
+              options={getNationalityOptions({ region, locale })}
               onChange={(event) => {
                 const newNationality = event.target.value as
                   "all" | Nationality;
@@ -235,7 +218,7 @@ export default function NewGame() {
               }}
             />
             <FormButton isActive={true} onClick={handleChangeDivision}>
-              Série {division}
+              {t("division", { division })}
             </FormButton>
           </>
         )}
@@ -246,7 +229,7 @@ export default function NewGame() {
         ))}
         {filteredTeams.length === 0 && (
           <div className={styles.messageContainer}>
-            <p>Nenhuma equipe disponível para esta combinação de filtros.</p>
+            <p>{t("noTeams")}</p>
           </div>
         )}
       </div>

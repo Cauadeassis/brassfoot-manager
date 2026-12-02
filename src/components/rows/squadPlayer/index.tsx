@@ -9,6 +9,7 @@ import { LayoutMode } from "../../../app/(game)/transfers/page";
 import MobilePlayerCard from "../mobilePlayer";
 import ShirtIcon, { Uniform } from "../../football-badges/shirts";
 import useUIStore from "../../../stores/useUIStore";
+import { useLocale, useTranslations } from "next-intl";
 
 interface SquadPlayerRowProps {
   player: Player;
@@ -27,6 +28,10 @@ export default function SquadPlayerRow({
   uniformDesign,
   layoutMode = "desktop",
 }: SquadPlayerRowProps) {
+  const t = useTranslations("player");
+  const tl = useTranslations("lineup");
+  const tr = useTranslations("teamRows");
+  const locale = useLocale();
   const toggleTransferListing = useGameStore(
     (state) => state.toggleTransferListing,
   );
@@ -39,8 +44,8 @@ export default function SquadPlayerRow({
       );
   };
   const transferListingLabel = player.market?.isTransferListed
-    ? "RETIRAR DA LISTA"
-    : "LISTAR";
+    ? t("removeFromTransferList")
+    : t("addToTransferList");
   if (layoutMode === "card") {
     return (
       <MobilePlayerCard
@@ -48,11 +53,15 @@ export default function SquadPlayerRow({
         shirtNumber={shirtNumber}
         uniformDesign={uniformDesign}
         topRightContent={
-          isStarter && <span className={styles.starterTag}>TITULAR</span>
+          isStarter && (
+            <span className={styles.starterTag}>{tl("starter")}</span>
+          )
         }
         customValue={
           showAction && (
-            <span className={styles.value}>{formatMoney(player.value)}</span>
+            <span className={styles.value}>
+              {formatMoney(player.value, 1, locale)}
+            </span>
           )
         }
         actionButton={
@@ -100,11 +109,11 @@ export default function SquadPlayerRow({
         type="button"
         className={styles.playerNameButton}
         onClick={() => openPlayerModal(player.id)}
-        aria-label={`Ver detalhes de ${player.name}`}
+        aria-label={tr("viewPlayer", { name: player.name })}
       >
         <span className={styles.name}>
           {player.name}
-          {!isCompact && isStarter && <span>TITULAR</span>}
+          {!isCompact && isStarter && <span>{tl("starter")}</span>}
         </span>
       </button>
       <span className={styles.age}>{player.age}</span>
@@ -129,7 +138,7 @@ export default function SquadPlayerRow({
                 : undefined
             }
           >
-            {formatMoney(player.value)}
+            {formatMoney(player.value, 1, locale)}
           </span>
           {!isCompact && (
             <button

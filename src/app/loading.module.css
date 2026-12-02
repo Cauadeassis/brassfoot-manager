@@ -29,6 +29,11 @@
     font-size: 11px;
     color: var(--text-muted);
     letter-spacing: 2px;
+    text-align: center;
+  }
+
+  button {
+    margin-top: 8px;
   }
 }
 

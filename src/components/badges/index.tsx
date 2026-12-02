@@ -8,6 +8,9 @@ import styles from "./badges.module.css";
 import useGameStore from "../../stores/useGameStore";
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../../app/components";
+import { useLocale } from "next-intl";
+import type { AppLocale } from "../../i18n/locale";
+import { useTranslations } from "next-intl";
 interface PositionBadgeProps {
   position: Position;
   isMobile?: boolean;
@@ -33,9 +36,10 @@ export function PositionBadge({
   isMobile = false,
 }: PositionBadgeProps) {
   const modality = useGameStore((state) => state.modality);
+  const locale = useLocale() as AppLocale;
   const POSITIONS_DATA = useMemo(() => {
-    return getPositionsData(modality);
-  }, [modality]);
+    return getPositionsData(modality, locale);
+  }, [locale, modality]);
   if (!modality) return null;
   const data = POSITIONS_DATA[position];
   if (!data) return null;
@@ -46,9 +50,10 @@ export function PositionBadge({
   );
 }
 export function SerieBadge({ serie }: SerieBadgeProps) {
+  const t = useTranslations("common");
   return (
     <span className={`${styles.serie} ${styles[serie]}`}>
-      <span>Série </span>
+      <span>{t("series")} </span>
       {serie}
     </span>
   );

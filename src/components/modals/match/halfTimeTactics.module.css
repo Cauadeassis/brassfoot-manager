@@ -1,0 +1,121 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.88);
+}
+
+.panel {
+  width: min(100%, 1050px);
+  max-height: calc(100vh - 90px);
+  overflow-y: auto;
+  padding: 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-accent);
+  border-radius: 8px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
+  transform: translateY(50px);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+
+  h2 {
+    margin: 0;
+    font-family: var(--font-head);
+    font-size: 24px;
+  }
+
+  > span {
+    color: var(--yellow);
+    font-family: var(--font-mono);
+    font-size: 20px;
+  }
+}
+
+.topControls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.squadLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin-bottom: 16px;
+}
+
+.benchSection {
+  min-width: 0;
+}
+
+.squadLayout > div {
+  justify-self: center;
+  max-height: 440px;
+}
+
+.benchList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 440px;
+  overflow-y: auto;
+}
+
+.emptyBench {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.footer {
+  display: flex;
+  justify-content: center;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.resumeButton {
+  border-radius: 999px;
+  padding: 14px 30px;
+  box-shadow: 0 0 18px rgba(46, 204, 113, 0.35);
+}
+
+@media (max-width: 700px) {
+  .overlay {
+    align-items: flex-start;
+    padding: 8px;
+  }
+
+  .panel {
+    max-height: calc(100vh - 66px);
+    padding: 14px;
+  }
+
+  .topControls {
+    gap: 8px;
+  }
+
+  .squadLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .squadLayout > div {
+    max-height: 380px;
+  }
+
+  .benchList {
+    max-height: 240px;
+  }
+}

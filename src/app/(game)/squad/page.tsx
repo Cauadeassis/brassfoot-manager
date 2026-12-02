@@ -6,7 +6,6 @@ import SquadPlayerRow from "../../../components/rows/squadPlayer";
 import { Position } from "../../../types/player";
 import { Player } from "../../../types/player";
 import { positionGroupOptions } from "../../../filters/selectOptions";
-import { GROUP_LABELS } from "../../../filters/labels";
 import {
   FormButton,
   FormInput,
@@ -20,6 +19,7 @@ import { getSquad } from "../../../gameEngine/team";
 import styles from "./squad.module.css";
 import { useIsMobile } from "../../../hooks";
 import { getLayoutMode } from "../dashboard/_components/matchList";
+import { useTranslations } from "next-intl";
 
 const POSITION_ORDER = ["GOL", "ZAG", "LD", "LE", "VOL", "MEI", "ATA"];
 const POSITION_GROUPS: Record<PositionGroup, Position[]> = {
@@ -40,14 +40,11 @@ const squadSorters: Record<string, (a: Player, b: Player) => number> = {
 };
 
 export type LineupType = "all" | "starters" | "reserves";
-const LINEUP_LABELS: Record<LineupType, string> = {
-  all: "Todos",
-  starters: "Titulares",
-  reserves: "Reservas",
-};
-const LINEUP_MODES = Object.keys(LINEUP_LABELS) as LineupType[];
+const LINEUP_MODES: LineupType[] = ["all", "starters", "reserves"];
 
 export default function Squad() {
+  const t = useTranslations("squad");
+  const tf = useTranslations("filters");
   const userTeamId = useGameStore((state) => state.userTeamId);
   if (!userTeamId) return;
   const userTeam = useGameStore((state) => state.teams[userTeamId]);
@@ -87,26 +84,45 @@ export default function Squad() {
     const nextIndex = (currentIndex + 1) % LINEUP_MODES.length;
     setFilter("squadPage", "lineupStatus", LINEUP_MODES[nextIndex]);
   };
-  if (!userTeam) return <p>Carregando elenco do clube...</p>;
-  const numbersHelper =
-    positionGroup === "all" ? "jogadores" : GROUP_LABELS[positionGroup];
-  const additionalH3 = `${filteredAndSortedSquad.length} ${numbersHelper}`;
+  if (!userTeam) return <p>{t("loading")}</p>;
+  const positionGroupKey = {
+    attackers: "attackers",
+    goalkeepers: "goalkeepers",
+    defenders: "defenders",
+    midfielders: "midfielders",
+  } as const satisfies Record<
+    PositionGroup,
+    "attackers" | "goalkeepers" | "defenders" | "midfielders"
+  >;
+  const lineupLabel = (status: LineupType) =>
+    status === "all"
+      ? tf("allPlayers")
+      : status === "starters"
+        ? tf("starters")
+        : tf("reserves");
+  const additionalH3 = t("playerCount", {
+    count: filteredAndSortedSquad.length,
+    category:
+      positionGroup === "all" ? "" : tf(positionGroupKey[positionGroup]),
+  });
 
   const layoutMode = getLayoutMode({ cardWidth: 400 });
 
   return (
     <section>
       <SectionHeader
-        title="ELENCO"
+        title={t("title")}
         meta={[
-          positionGroup !== "all" ? ` — ${GROUP_LABELS[positionGroup]}` : null,
-          lineupStatus !== "all" ? ` — ${LINEUP_LABELS[lineupStatus]}` : null,
+          positionGroup !== "all"
+            ? ` — ${tf(positionGroupKey[positionGroup])}`
+            : null,
+          lineupStatus !== "all" ? ` — ${lineupLabel(lineupStatus)}` : null,
         ]}
       />
 
       <FiltersContainer>
         <FormInput
-          placeholder="Buscar jogador..."
+          placeholder={t("searchPlayer")}
           value={searchQuery}
           onChange={(event) =>
             setFilter("squadPage", "searchQuery", event.target.value)
@@ -138,14 +154,14 @@ export default function Squad() {
         />
 
         <FormButton type="button" onClick={handleCycleLineupFilter}>
-          {LINEUP_LABELS[lineupStatus]}
+          {lineupLabel(lineupStatus)}
         </FormButton>
       </FiltersContainer>
       <h3>{additionalH3}</h3>
       <ul className="elenco-lista">
         {filteredAndSortedSquad.length === 0 ? (
           <p className="text-muted">
-            Nenhum jogador encontrado com esses filtros.
+            {t("noPlayers")}
           </p>
         ) : (
           filteredAndSortedSquad.map((player) => (

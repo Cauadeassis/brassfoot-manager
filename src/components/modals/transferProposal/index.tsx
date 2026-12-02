@@ -12,6 +12,7 @@ import useGameStore from "../../../stores/useGameStore";
 import { formatMoney, parseMoney } from "../../../utils";
 import { generateAIContractOffer } from "../../../gameEngine/contracts";
 import styles from "./transferProposal.module.css";
+import { useLocale, useTranslations } from "next-intl";
 
 const SIGNING_BONUS_RATE = 0.1;
 const MIN_MONTHS = 3;
@@ -32,12 +33,19 @@ interface MoneyInputProps {
   id: string;
   value: number;
   decimals?: number;
+  locale: string;
   onChange: (value: number) => void;
 }
 
-function MoneyInput({ id, value, decimals = 1, onChange }: MoneyInputProps) {
+function MoneyInput({
+  id,
+  value,
+  decimals = 1,
+  locale,
+  onChange,
+}: MoneyInputProps) {
   const [draft, setDraft] = useState<string | null>(null);
-  const formatted = formatMoney(value, decimals);
+  const formatted = formatMoney(value, decimals, locale);
   const shown =
     draft !== null && parseMoney(draft) === value ? draft : formatted;
   return (
@@ -69,6 +77,7 @@ interface FieldProps {
   min?: number;
   max?: number;
   decimals?: number;
+  locale: string;
 }
 
 function Field({
@@ -80,6 +89,7 @@ function Field({
   min = 0,
   max = Number.MAX_SAFE_INTEGER,
   decimals,
+  locale,
 }: FieldProps) {
   const id = useId();
 
@@ -90,6 +100,7 @@ function Field({
         id={id}
         value={value}
         decimals={decimals}
+        locale={locale}
         onChange={onChange}
       />
       <div>
@@ -102,7 +113,7 @@ function Field({
             }
           >
             {sign === 1 ? "+" : "−"}
-            {formatMoney(step)}
+            {formatMoney(step, 1, locale)}
           </button>
         ))}
       </div>
@@ -131,6 +142,8 @@ export default function TransferProposalModal({
   buyerBudget,
   onClose,
 }: TransferProposalModalProps) {
+  const locale = useLocale();
+  const t = useTranslations("transferProposal");
   const submitTransferProposal = useGameStore(
     (state) => state.submitTransferProposal,
   );
@@ -175,8 +188,11 @@ export default function TransferProposalModal({
   const errorMessage = isValidOffer
     ? submissionMessage
     : upfrontCost > buyerBudget
-      ? `Taxa e luvas somam ${formatMoney(upfrontCost)}, acima do seu orçamento de ${formatMoney(buyerBudget)}.`
-      : "Confira taxa, salário, luvas e duração do contrato.";
+      ? t("overBudget", {
+          total: formatMoney(upfrontCost, 1, locale),
+          budget: formatMoney(buyerBudget, 1, locale),
+        })
+      : t("invalidOffer");
   useEffect(() => {
     if (!dialogRef.current?.open) dialogRef.current?.showModal();
   }, []);
@@ -192,14 +208,14 @@ export default function TransferProposalModal({
       contractOffer: { durationInMonths, salary, signingBonus },
     });
     if (result.status === "accepted") onClose();
-    else setSubmissionMessage(result.message);
+    else setSubmissionMessage(t("rejected"));
   }
 
   return (
     <dialog
       ref={dialogRef}
       className={styles.modal}
-      aria-label={`Proposta por ${playerName}`}
+      aria-label={t("title", { player: playerName })}
       onClose={onClose}
       onMouseDown={(event) => {
         const { left, right, top, bottom } =
@@ -216,42 +232,46 @@ export default function TransferProposalModal({
         <div>
           {sellerTeamId && (
             <Field
-              label="Taxa de transferência"
+              label={t("transferFee")}
               value={transferFee}
               onChange={setTransferFee}
               steps={STEPS.fee}
               sign={sign}
+              locale={locale}
             />
           )}
           <Field
-            label="Salário mensal"
+            label={t("monthlySalary")}
             value={salary}
             onChange={setSalary}
             steps={STEPS.salary}
             sign={sign}
+            locale={locale}
           />
           <Field
-            label="Luvas"
+            label={t("signingBonus")}
             value={signingBonus}
             onChange={setSigningBonusOverride}
             steps={STEPS.signingBonus}
             sign={sign}
             decimals={2}
+            locale={locale}
           />
           <Field
-            label="Duração em meses"
+            label={t("duration")}
             value={durationInMonths}
             onChange={setDurationInMonths}
             steps={STEPS.months}
             sign={sign}
             min={MIN_MONTHS}
             max={MAX_MONTHS}
+            locale={locale}
           />
         </div>
 
         <output>
-          Compromisso salarial
-          <strong>{formatMoney(salary * durationInMonths)}</strong>
+          {t("salaryCommitment")}
+          <strong>{formatMoney(salary * durationInMonths, 1, locale)}</strong>
         </output>
 
         {errorMessage && <p role="alert">{errorMessage}</p>}
@@ -263,18 +283,18 @@ export default function TransferProposalModal({
             onClick={() => setSign((current) => (current === 1 ? -1 : 1))}
           >
             <span>{sign === 1 ? "+" : "−"}</span>
-            INVERTER SINAL
+            {t("reverseSign")}
           </button>
           <button
             type="submit"
             className="green-button"
             disabled={!isValidOffer}
           >
-            ENVIAR
+            {t("send")}
           </button>
         </footer>
       </form>
-      <button type="button" aria-label="Fechar proposta" onClick={onClose}>
+      <button type="button" aria-label={t("close")} onClick={onClose}>
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M6.75 6.75 17.25 17.25M17.25 6.75 6.75 17.25" />
         </svg>

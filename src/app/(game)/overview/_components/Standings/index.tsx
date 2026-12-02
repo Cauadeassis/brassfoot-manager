@@ -9,6 +9,7 @@ import { getCompetitionName } from "../../../../../filters/labels";
 import SectionHeader from "../../../_components/sectionHeader";
 import StandingsRow from "../../../../../components/rows/standings";
 import { HistoryKey } from "../../../../../types/team";
+import { useLocale, useTranslations } from "next-intl";
 
 export interface ZoneData {
   colorClass: string;
@@ -17,6 +18,8 @@ export interface ZoneData {
 }
 
 export default function Standings() {
+  const locale = useLocale();
+  const t = useTranslations("competitions");
   const teams = useGameStore((state) => state.teams);
   const season = useGameStore((state) => state.season);
   const competitionId = useFiltersStore(
@@ -50,7 +53,10 @@ export default function Standings() {
     const TOP_COLORS = ["blue-color", "green-color"];
 
     outputs.forEach((targetCompetition) => {
-      const label = getCompetitionName({ key: targetCompetition.id });
+      const label = getCompetitionName({
+        key: targetCompetition.id,
+        locale,
+      });
       const colorClass = TOP_COLORS[topColorIndex++ % TOP_COLORS.length];
       const rowClass = "greenHighlight";
       const startIdx = topIdx;
@@ -63,12 +69,12 @@ export default function Standings() {
     });
 
     return { rowZones: zones, legendItems: legend };
-  }, [competition]);
+  }, [competition, locale]);
 
   if (!competitionId) {
     return (
       <div>
-        <p>Selecione uma competição, por favor.</p>
+        <p>{t("selectOne")}</p>
       </div>
     );
   }
@@ -77,25 +83,25 @@ export default function Standings() {
 
   return (
     <section className={styles.standingsSection}>
-      <SectionHeader title="CLASSIFICAÇÕES" />
+      <SectionHeader title={t("classifications")} />
       <table>
         <thead>
           <tr>
             <th>#</th>
-            <th>Time</th>
+            <th>{t("team")}</th>
             <th>V</th>
             <th>E</th>
             <th>D</th>
-            <th>GP</th>
-            <th>GC</th>
-            <th>SG</th>
-            <th>PTS</th>
+            <th>{t("goalsFor")}</th>
+            <th>{t("goalsAgainst")}</th>
+            <th>{t("goalDifference")}</th>
+            <th>{t("points")}</th>
           </tr>
         </thead>
         <tbody>
           {divisionAStandings.length === 0 ? (
             <tr>
-              <td colSpan={9}>Nenhum time cadastrado nesta divisão.</td>
+              <td colSpan={9}>{t("noTeams")}</td>
             </tr>
           ) : (
             divisionAStandings.map((team, index) => (

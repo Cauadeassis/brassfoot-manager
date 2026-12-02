@@ -5,6 +5,7 @@ import { getUpcomingMatches } from "../../../../gameEngine/match/state";
 import { getCompetition } from "../../../../utils";
 import { useWindowWidth } from "../../../../hooks";
 import { LayoutMode } from "../../transfers/page";
+import { useTranslations } from "next-intl";
 
 interface MatchListProps {
   type: "upcoming" | "results";
@@ -28,6 +29,8 @@ export const getLayoutMode = ({
 };
 
 const MatchList = ({ type }: MatchListProps) => {
+  const t = useTranslations("game");
+  const tm = useTranslations("matchRow");
   const userTeamId = useGameStore((state) => state.userTeamId);
   const calendar = useGameStore((state) => state.calendar);
   const results = useGameStore((state) => state.results);
@@ -79,14 +82,12 @@ const MatchList = ({ type }: MatchListProps) => {
   return (
     <article>
       <h3>
-        {type === "upcoming" ? "Próximos Jogos" : "Resultados dos adversários"}
+        {type === "upcoming" ? t("upcomingMatches") : t("opponentResults")}
       </h3>
       <ul>
         {matches.length === 0 ? (
           <div className="text-muted">
-            {type === "upcoming"
-              ? "Temporada encerrada!"
-              : "Nenhum resultado ainda."}
+            {type === "upcoming" ? t("seasonEnded") : t("noResults")}
           </div>
         ) : (
           matches.map((match) => {
@@ -100,6 +101,15 @@ const MatchList = ({ type }: MatchListProps) => {
               match,
               rules: matchCompetition!.rules,
               matchesInThisRoundCount,
+              translations: {
+                round: (round) => tm("round", { round }),
+                groupRound: (round) => tm("groupRound", { round }),
+                final: tm("final"),
+                semiFinal: tm("semiFinal"),
+                quarterFinal: tm("quarterFinal"),
+                roundOf16: tm("roundOf16"),
+                roundOf32: tm("roundOf32"),
+              },
             });
             return (
               <MatchRow

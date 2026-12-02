@@ -4,7 +4,7 @@ import useFiltersStore, {
   CompetitionScope,
   CompetitionType,
 } from "../../../stores/useFilterStore";
-import { getCompetitionName, TEAMTYPES_NAMES } from "../../../filters/labels";
+import { getCompetitionName } from "../../../filters/labels";
 import COMPETITIONS from "../../../data/competitions";
 import { FiltersContainer, FormSelect } from "../../../filters/components";
 import { FormButton } from "../../../filters/components";
@@ -16,6 +16,7 @@ import {
 } from "../../../filters/selectOptions";
 import { Icon } from "../../../app/components";
 import NATIONALITIES_DATA, { Nationality } from "../../../data/nationalities";
+import { useLocale, useTranslations } from "next-intl";
 
 interface CompetitionsModalProps {
   isOpen: boolean;
@@ -53,6 +54,8 @@ export default function CompetitionsModal({
   onClose,
   onItemClick,
 }: CompetitionsModalProps) {
+  const locale = useLocale();
+  const t = useTranslations("competitionsModal");
   const { competitionType, teamType, competitionScope } = useFiltersStore(
     (state) => state.competitionsModal,
   );
@@ -63,7 +66,7 @@ export default function CompetitionsModal({
     return Object.values(COMPETITIONS)
       .map((comp) => ({
         ...comp,
-        name: getCompetitionName({ length: 1, key: comp.id }),
+        name: getCompetitionName({ length: 1, key: comp.id, locale }),
         scope: getCompetitionScope(comp.id),
         isClub: isClubsCompetition(comp.id),
         type: getCompetitionType(comp.id),
@@ -79,7 +82,7 @@ export default function CompetitionsModal({
         return true;
       })
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [competitionType, competitionScope, teamType]);
+  }, [competitionType, competitionScope, teamType, locale]);
   const handleSelect = (competitionId: CompetitionId) => {
     setFilter("globalFilters", "generalCompetitionId", competitionId);
     if (onItemClick) onItemClick();
@@ -115,19 +118,19 @@ export default function CompetitionsModal({
         aria-modal="true"
       >
         <header className={styles.modalHeader}>
-          <h2>Selecionar Competição</h2>
+          <h2>{t("title")}</h2>
           <button
             onClick={onClose}
             className={styles.closeButton}
-            aria-label="Fechar"
+            aria-label={t("close")}
           >
             ✕
           </button>
         </header>
-        <FiltersContainer ariaLabel="Filtros de Categoria">
+        <FiltersContainer ariaLabel={t("filtersLabel")}>
           {1 + 1 === 3 && (
             <FormButton isActive={true} onClick={handleChangeTeamType}>
-              {TEAMTYPES_NAMES[teamType]}
+              {teamType === "club" ? t("clubs") : t("nationalTeams")}
             </FormButton>
           )}
           <FormSelect
@@ -168,7 +171,7 @@ export default function CompetitionsModal({
             </div>
           ) : (
             <div className={styles.messageContainer}>
-              <p>Nenhuma competição encontrada.</p>
+              <p>{t("noneFound")}</p>
             </div>
           )}
         </div>

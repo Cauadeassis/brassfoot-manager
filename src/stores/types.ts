@@ -7,9 +7,15 @@ import {
 } from "../types/state";
 import { Match, MatchEvent } from "../types/match";
 import { Modality, Team } from "../types/team";
+import { ManualSaveSlot } from "./saveRepository";
 
 export interface LoadStateProps {
   state: GameState;
+}
+
+export interface SaveManualProps {
+  slotId: ManualSaveSlot;
+  name?: string;
 }
 
 export interface SetModalityProps {
@@ -41,6 +47,9 @@ export interface FinishMatchProps {
 
 export interface GameActions {
   loadState: (props: LoadStateProps) => void;
+  loadSave: (slotId: "autosave" | ManualSaveSlot) => Promise<boolean>;
+  saveManual: (props: SaveManualProps) => Promise<void>;
+  deleteManualSave: (slotId: ManualSaveSlot) => Promise<void>;
   setModality: (props: SetModalityProps) => void;
   updateTeamMoney: (props: UpdateTeamMoneyProps) => void;
   resetGame: () => void;
@@ -53,6 +62,7 @@ export interface GameActions {
 export interface CalendarActions {
   advanceDay: () => void;
   advanceUntilEventOrMatch: () => SimulationInterrupt;
+  advanceSeason: () => boolean;
 }
 
 export interface MarketActions {

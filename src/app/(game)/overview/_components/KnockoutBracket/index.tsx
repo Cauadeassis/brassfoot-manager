@@ -7,26 +7,30 @@ import useFiltersStore from "../../../../../stores/useFilterStore";
 import SectionHeader from "../../../_components/sectionHeader";
 import { Match } from "../../../../../types/match";
 import { getAggregateScore } from "../../../../../gameEngine/match/aggregate";
+import { useTranslations } from "next-intl";
 
 interface TeamLike {
   name: string;
   shield: string;
 }
 
-function getPhaseName(matchCount: number) {
+function getPhaseName(
+  matchCount: number,
+  translate: ReturnType<typeof useTranslations<"competitions">>,
+) {
   switch (matchCount) {
     case 16:
-      return "16avos";
+      return translate("roundOf16");
     case 8:
-      return "Oitavas";
+      return translate("roundOf16");
     case 4:
-      return "Quartas";
+      return translate("quarterFinal");
     case 2:
-      return "Semifinal";
+      return translate("semiFinal");
     case 1:
-      return "Final";
+      return translate("final");
     default:
-      return "Mata-Mata";
+      return translate("knockout");
   }
 }
 
@@ -39,6 +43,7 @@ interface BracketColumn {
 }
 
 export default function KnockoutBracket() {
+  const t = useTranslations("competitions");
   const calendar = useGameStore((state) => state.calendar);
   const teamsDict = useGameStore((state) => state.teams) as Record<
     string,
@@ -95,7 +100,7 @@ export default function KnockoutBracket() {
       const sideMatches = Array.from({ length: expectedMatchesTotal }).map(
         (_, i) => actualMatches[i] || null,
       );
-      const phaseName = getPhaseName(expectedMatchesTotal);
+      const phaseName = getPhaseName(expectedMatchesTotal, t);
       leftColumns.push({
         key: `L-${d}`,
         phaseName,
@@ -120,15 +125,15 @@ export default function KnockoutBracket() {
       leftColumns,
       rightColumns,
       finalMatch,
-      finalPhaseName: getPhaseName(1),
+      finalPhaseName: getPhaseName(1, t),
       rowCount,
       totalColumns,
     };
-  }, [competitionMatches]);
+  }, [competitionMatches, t]);
   if (!bracket) {
     return (
       <div className={styles.emptyState}>
-        <p>Nenhum confronto eliminatório encontrado.</p>
+        <p>{t("noKnockout")}</p>
       </div>
     );
   }
@@ -143,7 +148,7 @@ export default function KnockoutBracket() {
   const finalColumnIndex = leftColumns.length + 1;
   return (
     <section className={styles.bracketSection}>
-      <SectionHeader title="CHAVEAMENTO" meta={[" — Mata-Mata"]} />
+      <SectionHeader title={t("bracket")} meta={[` — ${t("knockout")}`]} />
       <div className={styles.scroll}>
         <div
           className={styles.grid}

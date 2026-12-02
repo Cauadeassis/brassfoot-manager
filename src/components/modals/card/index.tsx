@@ -4,8 +4,11 @@ import { CompetitionId } from "../../../types/competition";
 import useUIStore from "../../../stores/useUIStore";
 import styles from "./style.module.css";
 import { getCompetitionName } from "../../../filters/labels";
+import { useLocale, useTranslations } from "next-intl";
 
 export default function CardModal() {
+  const locale = useLocale();
+  const t = useTranslations("common");
   const isCardModalOpen = useUIStore((state) => state.isCardModalOpen);
   const cardModalData = useUIStore((state) => state.cardModalData);
   const closeCardModal = useUIStore((state) => state.closeCardModal);
@@ -32,6 +35,7 @@ export default function CardModal() {
                       return `${count} ${getCompetitionName({
                         key: key as CompetitionId,
                         length: count,
+                        locale,
                       })}`;
                     })
                     .filter(Boolean)
@@ -43,7 +47,7 @@ export default function CardModal() {
             <div className={styles.buttonsContainer}>
               {card.canCancel && (
                 <button className="outline-button" onClick={closeCardModal}>
-                  Voltar
+                  {t("cancel")}
                 </button>
               )}
 
@@ -54,7 +58,7 @@ export default function CardModal() {
                   closeCardModal();
                 }}
               >
-                Selecionar
+                {t("select")}
               </button>
             </div>
           </div>

@@ -6,6 +6,7 @@ import {
   Skill,
   Player,
   PlayerStatistics,
+  Injury,
 } from "../types/player";
 import { Team } from "../types/team";
 import NATIONALITIES_DATA from "../data/nationalities";
@@ -230,6 +231,65 @@ export const refreshPlayerStats = ({ player }: PlayerActionProps): Player => {
   return { ...player, overall, value };
 };
 
+export const applyPlayerInjury = ({
+  player,
+  injury,
+}: {
+  player: Player;
+  injury: Injury;
+}): Player => {
+  const availablePhysicalPenalty = Math.max(
+    0,
+    player.currentSkills.physical - 10,
+  );
+  const permanentPhysicalPenalty = Math.min(
+    injury.permanentPhysicalPenalty,
+    availablePhysicalPenalty,
+  );
+  const temporaryPhysicalPenalty = Math.min(
+    injury.temporaryPhysicalPenalty,
+    availablePhysicalPenalty - permanentPhysicalPenalty,
+  );
+  const appliedInjury = {
+    ...injury,
+    temporaryPhysicalPenalty,
+    permanentPhysicalPenalty,
+  };
+  const updatedPlayer = {
+    ...player,
+    injury: appliedInjury,
+    currentSkills: {
+      ...player.currentSkills,
+      physical:
+        player.currentSkills.physical -
+        temporaryPhysicalPenalty -
+        permanentPhysicalPenalty,
+    },
+  };
+
+  return refreshPlayerStats({ player: updatedPlayer });
+};
+
+export const recoverPlayerFromInjury = ({
+  player,
+}: PlayerActionProps): Player => {
+  if (!player.injury) return player;
+
+  const updatedPlayer = {
+    ...player,
+    injury: null,
+    currentSkills: {
+      ...player.currentSkills,
+      physical: Math.min(
+        100,
+        player.currentSkills.physical + player.injury.temporaryPhysicalPenalty,
+      ),
+    },
+  };
+
+  return refreshPlayerStats({ player: updatedPlayer });
+};
+
 export const advanceYear = ({ player }: PlayerActionProps): Player => {
   const newAge = player.age + 1;
   let newPhysical = player.currentSkills.physical;
@@ -338,6 +398,7 @@ export const generatePlayer = async ({
     age,
     overall,
     stamina: 100,
+    injury: null,
     nationality,
     currentSkills,
     potentialSkills: currentSkills,

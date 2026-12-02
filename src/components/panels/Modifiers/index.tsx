@@ -1,33 +1,36 @@
 "use client";
 
 import { useMemo } from "react";
-import { Modifiers } from "../../gameEngine/match/orchestrator";
-import { AnimatedPercent } from "../../hooks";
-import styles from "./tacticsPanel.module.css";
+import styles from "./modifiersPanel.module.css";
+import { Modifiers } from "../../../gameEngine/match/orchestrator";
+import { AnimatedPercent } from "../../../hooks/AnimatedPercent";
+import { useTranslations } from "next-intl";
 
 interface TacticStat {
   label: string;
   value: number;
 }
 
-const getTacticStats = (modifiers: Modifiers): TacticStat[] => [
-  { label: "Posse de Bola", value: modifiers.ownPossession },
-  { label: "Ataque", value: modifiers.ownShots },
-  { label: "Defesa", value: modifiers.opponentShots * -1 },
-];
-
-export default function TacticsPanel({
+export default function ModifiersPanel({
   modifiers,
   className = "",
 }: {
   modifiers: Modifiers;
   className?: string;
 }) {
-  const stats = useMemo(() => getTacticStats(modifiers), [modifiers]);
+  const t = useTranslations("lineup");
+  const stats = useMemo(
+    () => [
+      { label: t("possession"), value: modifiers.ownPossession },
+      { label: t("attack"), value: modifiers.ownShots },
+      { label: t("defense"), value: modifiers.opponentShots * -1 },
+    ],
+    [modifiers, t],
+  );
 
   return (
     <div className={`${styles.tacticsPanel} ${className}`.trim()}>
-      <h4>Modificadores</h4>
+      <h4>{t("modifiers")}</h4>
       {stats.map((stat) => {
         const roundedValue = Math.round(stat.value * 100);
         const isPositive = roundedValue > 0;

@@ -188,8 +188,24 @@
 .partidaAcoes {
   padding: 16px 20px;
   display: flex;
+  align-items: center;
   gap: 10px;
   border-top: 1px solid var(--border);
+}
+
+.skipHalfTime {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-main);
+  font-size: 13px;
+  cursor: pointer;
+
+  input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--green);
+  }
 }
 @keyframes modalEnter {
   from {
