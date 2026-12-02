@@ -129,14 +129,33 @@ export const getSquad = ({ team, playersMap }: GetSquadProps): Player[] => {
 };
 
 export const getStarters = ({ team, playersMap }: GetSquadProps): Player[] => {
-  return team.squad.starterIds
+  const starters = team.squad.starterIds
     .map((id) => playersMap[id])
-    .filter(Boolean) as Player[];
+    .filter((player): player is Player => Boolean(player && !player.injury));
+  const missingStarters = team.squad.starterIds.length - starters.length;
+  if (missingStarters <= 0) return starters;
+
+  const starterIds = new Set(team.squad.starterIds);
+  const healthySubstitutes = team.squad.playerIds
+    .filter((id) => !starterIds.has(id))
+    .map((id) => playersMap[id])
+    .filter((player): player is Player => Boolean(player && !player.injury));
+
+  return [...starters, ...healthySubstitutes.slice(0, missingStarters)];
 };
 
 export const getGoalkeeper = ({ team, playersMap }: GetSquadProps): Player => {
   const starters = getStarters({ team, playersMap });
-  const goalkeeper = starters.find((p) => p.position === "GK");
+  const hasStartingGoalkeeper = team.squad.starterIds.some(
+    (id) => playersMap[id]?.position === "GK",
+  );
+  const goalkeeper =
+    starters.find((player) => player.position === "GK") ??
+    (hasStartingGoalkeeper
+      ? getSquad({ team, playersMap }).find(
+          (player) => player.position === "GK" && !player.injury,
+        )
+      : undefined);
   if (!goalkeeper) {
     throw TeamGenerationError.missingGoalkeeper(team.name);
   }

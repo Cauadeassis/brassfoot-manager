@@ -2,12 +2,13 @@ import useGameStore from "../../../../stores/useGameStore";
 import styles from "./topBar.module.css";
 import useUIStore from "../../../../stores/useUIStore";
 import React from "react";
-import { formatMoney } from "../../../../utils";
+import { useLocale, useTranslations } from "next-intl";
 interface TopBarProps {
   isMobile: boolean;
 }
 
 const TopBar = ({ isMobile }: TopBarProps) => {
+  const t = useTranslations("game");
   const userTeam = useGameStore((state) => state.teams[state.userTeamId!]);
   const openSectionsModal = useUIStore((state) => state.openMenuModal);
   if (!userTeam) return;
@@ -16,7 +17,7 @@ const TopBar = ({ isMobile }: TopBarProps) => {
       {isMobile && (
         <button
           onClick={openSectionsModal}
-          aria-label="Abrir menu de navegação"
+          aria-label={t("openNavigation")}
         >
           ☰
         </button>
@@ -39,19 +40,20 @@ const TopBar = ({ isMobile }: TopBarProps) => {
 export default React.memo(TopBar);
 
 const DateDisplay = () => {
+  const locale = useLocale();
   const currentDate = useGameStore((state) => state.currentDate);
   return (
     <span>
-      <strong>{formatDate(currentDate)}</strong>
+      <strong>{formatDate(currentDate, locale)}</strong>
     </span>
   );
 };
 
-function formatDate(isoDate: string): string {
+function formatDate(isoDate: string, locale: string): string {
   const [year, month, day] = isoDate.split("-").map(Number);
-  const formattedDay = day >= 10 ? day : `0${day}`;
-  const formattedMonth = month >= 10 ? month : `0${month}`;
-  return `${formattedDay}/${formattedMonth}/${year}`;
+  return new Intl.DateTimeFormat(locale).format(
+    new Date(year, month - 1, day),
+  );
 }
 
 interface MoneyDisplayProps {
@@ -59,5 +61,13 @@ interface MoneyDisplayProps {
 }
 
 const MoneyDisplay = ({ money }: MoneyDisplayProps) => {
-  return <p>R$ {formatMoney(money)}</p>;
+  const locale = useLocale();
+  return (
+    <p>
+      {new Intl.NumberFormat(locale, {
+        style: "currency",
+        currency: "BRL",
+      }).format(money)}
+    </p>
+  );
 };

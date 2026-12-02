@@ -6,6 +6,7 @@ import React, {
 } from "react";
 import styles from "./filters.module.css";
 import { SelectOption } from "../selectOptions";
+import { useTranslations } from "next-intl";
 export interface FiltersContainerProps {
   children: ReactNode;
   ariaLabel?: string;
@@ -40,11 +41,12 @@ export interface FormSelectProps extends SelectHTMLAttributes<HTMLSelectElement>
 }
 
 export function FormSelect({ options, ...selectAttributes }: FormSelectProps) {
+  const t = useTranslations("options");
   return (
     <select {...selectAttributes}>
       {options.map((option) => (
         <option key={option.value} value={option.value}>
-          {option.label}
+          {option.labelKey ? t(option.labelKey) : option.label}
         </option>
       ))}
     </select>

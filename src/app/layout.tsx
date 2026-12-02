@@ -1,7 +1,12 @@
 import { Metadata } from "next";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { Oswald, IBM_Plex_Mono, Barlow } from "next/font/google";
 import "./global.css";
 import CardModal from "../components/modals/card";
+import SaveSynchronizer from "../components/saveSynchronizer";
+import Toast from "../components/toast";
+import SettingsModal from "../components/modals/settings";
 const oswald = Oswald({ subsets: ["latin"], variable: "--font-oswald" });
 const ibmPlexMono = IBM_Plex_Mono({
   weight: ["400", "500"],
@@ -14,24 +19,35 @@ const barlow = Barlow({
   variable: "--font-barlow",
 });
 
-export const metadata: Metadata = {
-  title: "Futebol de bolso",
-  description: "Gerencie seu clube rumo à glória",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("metadata");
+  return {
+    title: t("title"),
+    description: t("description"),
+  };
+}
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const locale = await getLocale();
+  const messages = await getMessages();
+
   return (
     <html
-      lang="pt-BR"
+      lang={locale}
       className={`${oswald.variable} ${ibmPlexMono.variable} ${barlow.variable}`}
     >
       <body>
-        {children}
-        <CardModal />
+        <NextIntlClientProvider locale={locale} messages={messages}>
+          <SaveSynchronizer />
+          {children}
+          <CardModal />
+          <SettingsModal />
+          <Toast />
+        </NextIntlClientProvider>
       </body>
     </html>
   );

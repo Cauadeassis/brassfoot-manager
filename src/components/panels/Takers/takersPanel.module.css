@@ -1,0 +1,60 @@
+.takersPanel {
+  padding: 14px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-accent);
+  border-radius: 8px;
+
+  h4 {
+    text-align: center;
+    margin: 0 0 12px;
+    color: var(--dim-color);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+}
+
+.compact {
+  width: max-content;
+  max-width: 100%;
+  justify-self: end;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.compact .takersRow select {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.takersRow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  select {
+    width: 100%;
+    padding: 8px 14px;
+    color: var(--text-main);
+    background: var(--bg-card);
+    border: 1px solid var(--border-accent);
+    cursor: pointer;
+    font-family: var(--font-head);
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+}
+
+.takersLabel {
+  margin: 0;
+  color: var(--text-main);
+  font-size: 12px;
+}

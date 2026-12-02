@@ -30,14 +30,22 @@ import {
   getTransferWindowEnd,
   isTransferWindowOpen,
 } from "../../../gameEngine/transferWindow";
+import { useLocale, useTranslations } from "next-intl";
+import type { AppLocale } from "../../../i18n/locale";
+import { formatMoney } from "../../../utils";
 export type LayoutMode = "card" | "compact" | "desktop";
 
-function formatDate(date: string): string {
-  const [year, month, day] = date.split("-");
-  return `${day}/${month}/${year}`;
+function formatDate(date: string, locale: string): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Intl.DateTimeFormat(locale).format(
+    new Date(Date.UTC(year, month - 1, day)),
+  );
 }
 
 export default function Transfers() {
+  const locale = useLocale() as AppLocale;
+  const t = useTranslations("transfers");
+  const tc = useTranslations("common");
   const router = useRouter();
   const [proposalPlayer, setProposalPlayer] = useState<MarketPlayer | null>(
     null,
@@ -81,13 +89,13 @@ export default function Transfers() {
   });
 
   const POSITIONS_DATA = useMemo(
-    () => (modality ? getPositionsData(modality) : null),
-    [modality],
+    () => (modality ? getPositionsData(modality, locale) : null),
+    [locale, modality],
   );
 
   const positionsOptions = useMemo(
-    () => getPositionsOptions({ modality }),
-    [modality],
+    () => getPositionsOptions({ modality, locale }),
+    [locale, modality],
   );
 
   const simplifiedTeams = useMemo(
@@ -169,13 +177,19 @@ export default function Transfers() {
   return (
     <section className={styles.transfersSection}>
       <SectionHeader
-        title="TRANSFERÊNCIAS"
+        title={t("title").toUpperCase()}
         meta={[
           userTeam?.type === "club"
             ? transferWindowOpen
-              ? ` — Janela aberta até ${transferWindowEnd}`
-              : " — Janela fechada"
-            : " — Transferências disponíveis apenas para clubes",
+              ? ` — ${
+                  transferWindowEnd
+                    ? t("windowOpenUntil", {
+                        date: formatDate(transferWindowEnd, locale),
+                      })
+                    : t("windowOpen")
+                }`
+              : ` — ${t("windowClosed")}`
+            : ` — ${t("clubsOnly")}`,
           position !== "all"
             ? ` — ${POSITIONS_DATA[position as keyof typeof POSITIONS_DATA].label.plural}`
             : null,
@@ -188,17 +202,39 @@ export default function Transfers() {
           <div key={index} className={styles.notification}>
             <span className="icon">📬</span>
             <span>
-              {notification.text}
-              <small>Válida até {formatDate(notification.expiresAt)}</small>
+              {teamsDict[notification.buyerTeamId] &&
+              playersDict[notification.playerId]
+                ? t("offerText", {
+                    club: teamsDict[notification.buyerTeamId].name,
+                    fee: formatMoney(notification.value, 1, locale),
+                    player: playersDict[notification.playerId].name,
+                    bonus: formatMoney(
+                      notification.contractOffer.signingBonus,
+                      1,
+                      locale,
+                    ),
+                    salary: formatMoney(
+                      notification.contractOffer.salary,
+                      1,
+                      locale,
+                    ),
+                    months: notification.contractOffer.durationInMonths,
+                  })
+                : notification.text}
+              <small>
+                {t("validUntil", {
+                  date: formatDate(notification.expiresAt, locale),
+                })}
+              </small>
             </span>
             <button className="green-button" onClick={() => acceptOffer(index)}>
-              ACEITAR
+              {t("accept")}
             </button>
             <button
               className="outline-button"
               onClick={() => rejectOffer(index)}
             >
-              RECUSAR
+              {t("reject")}
             </button>
           </div>
         ))}
@@ -206,7 +242,7 @@ export default function Transfers() {
 
       <FiltersContainer>
         <FormInput
-          placeholder="Buscar jogador..."
+          placeholder={t("searchPlayer")}
           value={searchQuery}
           onChange={(e) =>
             setFilter("transferPage", "searchQuery", e.target.value)
@@ -224,7 +260,7 @@ export default function Transfers() {
         />
         <FormSelect
           value={nationality}
-          options={getNationalityOptions({})}
+          options={getNationalityOptions({ locale })}
           onChange={(e) =>
             setFilter(
               "transferPage",
@@ -237,9 +273,7 @@ export default function Transfers() {
       {layoutMode === "card" ? (
         <div className={styles.cardsContainer}>
           {filteredPlayers.length === 0 ? (
-            <div className={styles.message}>
-              Não há jogadores à venda com estes filtros.
-            </div>
+            <div className={styles.message}>{t("noneAvailable")}</div>
           ) : (
             filteredPlayers.map((marketPlayer) => (
               <TransferPlayerRow
@@ -250,8 +284,8 @@ export default function Transfers() {
                 canAfford={canAffordPlayer(marketPlayer)}
                 disabledReason={
                   !transferWindowOpen && marketPlayer.originTeam
-                    ? "JANELA FECHADA"
-                    : "SEM SALDO"
+                    ? t("windowClosedTag")
+                    : t("noFunds")
                 }
               />
             ))
@@ -261,30 +295,31 @@ export default function Transfers() {
         <table>
           <thead>
             <tr>
-              <th>Jogador</th>
-              <th>Pos</th>
+              <th>{tc("player")}</th>
+              <th>{t("position")}</th>
               <th
                 onClick={() => handleSort("age")}
                 style={{ cursor: "pointer" }}
               >
-                Idd{getSortIcon("age")}
+                {t("age")}
+                {getSortIcon("age")}
               </th>
-              <th>Nac</th>
+              <th>{t("nationality")}</th>
               <th
                 onClick={() => handleSort("overall")}
                 style={{ cursor: "pointer" }}
               >
                 Ovr{getSortIcon("overall")}
               </th>
-              <th>Origem</th>
+              <th>{t("origin")}</th>
               <th
                 onClick={() => handleSort("value")}
                 style={{ cursor: "pointer" }}
               >
-                {isCompact ? "Comprar " : "Valor"}
+                {isCompact ? `${t("buy")} ` : t("value")}
                 {getSortIcon("value")}
               </th>
-              {layoutMode === "desktop" && <th>Ação</th>}
+              {layoutMode === "desktop" && <th>{t("action")}</th>}
             </tr>
           </thead>
           <tbody>
@@ -294,7 +329,7 @@ export default function Transfers() {
                   colSpan={layoutMode === "desktop" ? 8 : 7}
                   className={styles.message}
                 >
-                  Não há jogadores à venda com estes filtros.
+                  {t("noneAvailable")}
                 </td>
               </tr>
             ) : (
@@ -307,8 +342,8 @@ export default function Transfers() {
                   canAfford={canAffordPlayer(marketPlayer)}
                   disabledReason={
                     !transferWindowOpen && marketPlayer.originTeam
-                      ? "JANELA FECHADA"
-                      : "SEM SALDO"
+                      ? t("windowClosedTag")
+                      : t("noFunds")
                   }
                 />
               ))

@@ -1,9 +1,9 @@
 import React from "react";
-import parse from "html-react-parser";
 import styles from "./match.module.css";
 import { EventLog } from "../../../types/match";
 import { Team } from "../../../types/team";
 import { Icon } from "../../../app/components";
+import { useTranslations } from "next-intl";
 interface ScoreNumbersProps {
   homeGoals: number;
   awayGoals: number;
@@ -61,17 +61,18 @@ interface MatchStatsProps {
 
 export const MatchStats = React.memo(
   ({ homePossession, homeShots, awayShots }: MatchStatsProps) => {
+    const t = useTranslations("match");
     const homePossessionPercent = Math.round(homePossession * 100);
     return (
       <div className={styles.matchStats}>
         <div>
           <span>{homePossessionPercent}%</span>
-          <p>POSSE</p>
+          <p>{t("possession").toUpperCase()}</p>
           <span>{100 - homePossessionPercent}%</span>
         </div>
         <div>
           <span>{homeShots}</span>
-          <p>CHUTES</p>
+          <p>{t("shots").toUpperCase()}</p>
           <span>{awayShots}</span>
         </div>
       </div>
@@ -88,6 +89,14 @@ export const LogItem = React.memo(({ log }: LogItemProps) => (
     <span className={styles.minutes}>{log.minute}'</span>
     {log.shield && <Icon name={log.shield} className={styles.shieldIcon} />}
     <span className={styles.icon}>{log.icon}</span>
-    <span className={styles.text}>{parse(log.text)}</span>
+    <span className={styles.text}>
+      {log.text.map((segment, index) =>
+        segment.emphasized ? (
+          <strong key={index}>{segment.text}</strong>
+        ) : (
+          <React.Fragment key={index}>{segment.text}</React.Fragment>
+        ),
+      )}
+    </span>
   </div>
 ));

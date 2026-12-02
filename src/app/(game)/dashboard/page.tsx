@@ -14,8 +14,11 @@ import { CompetitionId } from "../../../types/competition";
 import { HistoryKey } from "../../../types/team";
 import { useRouter } from "next/navigation";
 import useUIStore from "../../../stores/useUIStore";
+import { useLocale, useTranslations } from "next-intl";
 
 export default function Dashboard() {
+  const locale = useLocale();
+  const t = useTranslations("game");
   const router = useRouter();
   const season = useGameStore((state) => state.season);
   const calendar = useGameStore((state) => state.calendar);
@@ -42,11 +45,11 @@ export default function Dashboard() {
       openMatchModal(getNextMatch());
     } catch (error) {
       if (error instanceof MatchSimulationError) {
-        toast({ message: error.message, type: "error" });
+        toast({ message: t("simulateError"), type: "error" });
       } else {
         console.error("Unexpected internal error:", error);
         toast({
-          message: "Ocorreu um erro inesperado ao tentar simular a partida.",
+          message: t("simulateError"),
           type: "error",
         });
       }
@@ -70,41 +73,50 @@ export default function Dashboard() {
                 severity?: unknown;
               }
             | undefined;
-          const injuryDetails = [
+          const player =
             typeof injury?.playerName === "string"
               ? injury.playerName
               : typeof injury?.playerId === "string"
                 ? injury.playerId
-                : null,
-            typeof injury?.severity === "string" ? injury.severity : null,
-          ]
-            .filter(Boolean)
-            .join(" — ");
+                : null;
           toast({
-            message: injuryDetails
-              ? `Lesão: ${injuryDetails}. Verifique a situação do elenco.`
-              : "Um jogador sofreu uma lesão. Verifique a situação do elenco.",
+            message:
+              player && typeof injury?.severity === "string"
+                ? t("injuryDetails", {
+                    player,
+                    severity: injury.severity,
+                  })
+                : t("injury"),
             type: "error",
           });
           break;
         }
         case "SUSPENSION":
           toast({
-            message: "Um jogador foi suspenso. Verifique a situação do elenco.",
+            message: t("suspension"),
             type: "error",
+          });
+          break;
+        case "SEASON_END":
+          toast({
+            message: t("seasonFinished", {
+              season,
+              nextSeason: season + 1,
+            }),
+            type: "ok",
           });
           break;
       }
     } catch (error) {
       console.error(error);
-      toast({ message: "Erro ao avançar o dia.", type: "error" });
+      toast({ message: t("advanceError"), type: "error" });
     }
   }
 
   if (!userTeam) {
     return (
       <div className={styles.dashboard}>
-        <p>Carregando dados do time...</p>
+        <p>{t("loadingTeam")}</p>
       </div>
     );
   }
@@ -114,16 +126,23 @@ export default function Dashboard() {
   const historyKey = `${season}_${nationalLeagueId}` as HistoryKey;
   const getNationalLeagueName = () => {
     try {
-      return getCompetitionName({ length: 1, key: nationalLeagueId });
+      return getCompetitionName({
+        length: 1,
+        key: nationalLeagueId,
+        locale,
+      });
     } catch (error) {
       console.error(error);
-      return "Liga Nacional";
+      return t("nationalLeague");
     }
   };
   const nationalLeagueName = getNationalLeagueName();
   return (
     <section className={styles.dashboard}>
-      <SectionHeader title="DASHBOARD" meta={[` — ${season}`]} />
+      <SectionHeader
+        title={t("dashboard").toUpperCase()}
+        meta={[` — ${season}`]}
+      />
       <UserTeamStats
         nationalLeagueId={nationalLeagueId}
         historyKey={historyKey}
@@ -136,14 +155,14 @@ export default function Dashboard() {
 
       {hasMatchToday ? (
         <button className="green-button" onClick={handleSimulateNextMatch}>
-          JOGAR PARTIDA
+          {t("playMatch")}
         </button>
       ) : (
         <button
           className="green-button"
           onClick={handleAdvanceUntilEventOrMatch}
         >
-          AVANÇAR PARA O PRÓXIMO JOGO
+          {t("advanceToMatch")}
         </button>
       )}
 

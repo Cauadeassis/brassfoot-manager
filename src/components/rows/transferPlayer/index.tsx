@@ -13,6 +13,8 @@ import {
 } from "../../badges";
 import MobilePlayerCard from "../mobilePlayer";
 import useUIStore from "../../../stores/useUIStore";
+import { useTranslations } from "next-intl";
+import { useLocale } from "next-intl";
 
 export interface MarketPlayer extends Player {
   marketType: "free" | "club";
@@ -34,6 +36,8 @@ function TransferPlayerRow({
   onPropose,
   layoutMode = "desktop",
 }: TransferPlayerRowProps) {
+  const t = useTranslations("transfers");
+  const locale = useLocale();
   const openPlayerModal = useUIStore((state) => state.openPlayerModal);
   const { originTeam, id, value, position, age, nationality, overall, name } =
     marketPlayer;
@@ -61,14 +65,14 @@ function TransferPlayerRow({
               )}
             </div>
           ) : (
-            <span className={styles.freeAgentTag}>LIVRE</span>
+            <span className={styles.freeAgentTag}>{t("freeAgent")}</span>
           )
         }
         customValue={
           <span
             className={`${styles.valueTag} ${!canAfford ? styles.noFunds : ""}`}
           >
-            {formatMoney(value)}
+            {formatMoney(value, 1, locale)}
           </span>
         }
         actionButton={
@@ -76,7 +80,7 @@ function TransferPlayerRow({
             ? {
                 action: handleBuyClick,
                 type: "buy",
-                label: originTeam ? "PROPOR" : "CONTRATAR",
+                label: originTeam ? t("propose") : t("sign"),
               }
             : undefined
         }
@@ -103,7 +107,7 @@ function TransferPlayerRow({
           type="button"
           className={styles.playerNameButton}
           onClick={() => openPlayerModal(id)}
-          aria-label={`Ver detalhes de ${name}`}
+          aria-label={t("playerDetails", { name })}
         >
           {name}
         </button>
@@ -126,7 +130,7 @@ function TransferPlayerRow({
             isMobile={isCompact}
           />
         ) : (
-          <span className={styles.freeAgentTag}>LIVRE</span>
+          <span className={styles.freeAgentTag}>{t("freeAgent")}</span>
         )}
       </td>
       <td className={!isCompact ? "yellow-color" : ""}>
@@ -148,24 +152,24 @@ function TransferPlayerRow({
             isCompact
               ? canAfford
                 ? originTeam
-                  ? "Clique para propor transferência"
-                  : "Clique para contratar"
-                : (disabledReason ?? "Sem fundos")
+                  ? t("proposeTitle")
+                  : t("signTitle")
+                : (disabledReason ?? t("noFunds"))
               : undefined
           }
         >
-          {formatMoney(value)}
+          {formatMoney(value, 1, locale)}
         </span>
       </td>
       <td>
         {!isCompact &&
           (canAfford ? (
             <button className="green-button" onClick={handleBuyClick}>
-              {originTeam ? "PROPOR" : "CONTRATAR"}
+              {originTeam ? t("propose") : t("sign")}
             </button>
           ) : (
             <span className={styles.noFundsTag}>
-              {disabledReason ?? "SEM FUNDOS"}
+              {disabledReason ?? t("noFunds")}
             </span>
           ))}
       </td>

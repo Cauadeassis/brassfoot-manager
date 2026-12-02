@@ -14,8 +14,12 @@ import { getCompetition } from "../../../utils";
 import { getCompetitionName } from "../../../filters/labels";
 import styles from "./matches.module.css";
 import { getLayoutMode } from "../dashboard/_components/matchList";
+import { useLocale, useTranslations } from "next-intl";
 
 export default function Calendar() {
+  const locale = useLocale();
+  const t = useTranslations("matchesPage");
+  const tm = useTranslations("matchRow");
   const calendar = useGameStore((state) => state.calendar);
   const teamsDict = useGameStore((state) => state.teams);
   const userTeamId = useGameStore((state) => state.userTeamId);
@@ -57,31 +61,35 @@ export default function Calendar() {
   }, [teamsDict, competitionId]);
   if (!userTeamId) return null;
   if (!calendar || calendar.length === 0) {
-    return <p>Carregando calendário do campeonato...</p>;
+    return <p>{t("loading")}</p>;
   }
 
   const competitionName = useMemo(() => {
-    if (!competitionId) return "Nenhuma competição selecionada";
+    if (!competitionId) return t("noCompetition");
     try {
-      return getCompetitionName({ length: 1, key: competitionId });
+      return getCompetitionName({
+        length: 1,
+        key: competitionId,
+        locale,
+      });
     } catch (error) {
       console.error(error);
     }
-  }, [competitionId]);
+  }, [competitionId, locale, t]);
 
   const layoutMode = getLayoutMode({ compactWidth: 850 });
   console.log(layoutMode);
   if (!competitionId)
     return (
       <div>
-        <p>Selecione uma competição, por favor.</p>
+        <p>{t("selectCompetition")}</p>
       </div>
     );
 
   return (
     <section>
       <SectionHeader
-        title="JOGOS"
+        title={t("title")}
         meta={[
           ` — ${competitionName}`,
           teamId !== "all" ? ` — ${teamsDict[teamId]?.name}` : null,
@@ -113,9 +121,7 @@ export default function Calendar() {
 
       <div className={styles.matchesContainer}>
         {filteredMatches.length === 0 ? (
-          <div className="text-muted">
-            Nenhum jogo encontrado para estes filtros.
-          </div>
+          <div className="text-muted">{t("noMatches")}</div>
         ) : (
           filteredMatches.map((match) => {
             const matchCompetition = getCompetition(match.competitionId);
@@ -129,6 +135,15 @@ export default function Calendar() {
               match,
               rules: matchCompetition!.rules,
               matchesInThisRoundCount,
+              translations: {
+                round: (round) => tm("round", { round }),
+                groupRound: (round) => tm("groupRound", { round }),
+                final: tm("final"),
+                semiFinal: tm("semiFinal"),
+                quarterFinal: tm("quarterFinal"),
+                roundOf16: tm("roundOf16"),
+                roundOf32: tm("roundOf32"),
+              },
             });
 
             return (

@@ -1,24 +1,136 @@
 "use client";
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import styles from "./loading.module.css";
 
-export default function LoadingPage() {
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { getMostRecentSave, listSaves } from "../stores/saveRepository";
+import useGameStore from "../stores/useGameStore";
+import useUIStore from "../stores/useUIStore";
+import { toast } from "../stores/useToastStore";
+import styles from "./home.module.css";
+
+type SaveAvailability = "loading" | "available" | "empty" | "error";
+
+export default function HomePage() {
   const router = useRouter();
-  useEffect(() => {
-    const saveGame = localStorage.getItem("game-save");
-    if (saveGame) router.push("/dashboard");
-    else {
-      const timer = setTimeout(() => router.push("/new-game"), 2200);
-      return () => clearTimeout(timer);
+  const t = useTranslations("home");
+  const tc = useTranslations("common");
+  const openSettingsModal = useUIStore((state) => state.openSettingsModal);
+  const [saveAvailability, setSaveAvailability] =
+    useState<SaveAvailability>("loading");
+  const [isContinuing, setIsContinuing] = useState(false);
+
+  const refreshSaves = useCallback(async () => {
+    setSaveAvailability("loading");
+    try {
+      const saves = await listSaves();
+      setSaveAvailability(saves.length > 0 ? "available" : "empty");
+    } catch (error) {
+      console.error(t("saveListError"), error);
+      setSaveAvailability("error");
     }
-  }, [router]);
+  }, []);
+
+  useEffect(() => {
+    void refreshSaves();
+  }, [refreshSaves]);
+
+  const handleContinue = async () => {
+    setIsContinuing(true);
+    try {
+      const save = await getMostRecentSave();
+      if (!save) {
+        setSaveAvailability("empty");
+        return;
+      }
+
+      const loaded = await useGameStore.getState().loadSave(save.slotId);
+      if (!loaded) {
+        setSaveAvailability("empty");
+        return;
+      }
+      router.push("/dashboard");
+    } catch (error) {
+      console.error(t("continueError"), error);
+      toast({
+        message: t("continueError"),
+        type: "error",
+      });
+    } finally {
+      setIsContinuing(false);
+    }
+  };
+
   return (
-    <section className={styles.loadingScreen}>
-      <div className={styles.loadingBarWrap}>
-        <span></span>
-      </div>
-      <p>CARREGANDO DADOS...</p>
-    </section>
+    <main className={styles.homePage}>
+      <header className={styles.header}>
+        <h1>{t("title")}</h1>
+      </header>
+
+      <nav className={styles.actions} aria-label={t("menuLabel")}>
+        {saveAvailability === "loading" && (
+          <p className={styles.status} role="status">
+            {t("checkingSaves")}
+          </p>
+        )}
+
+        {saveAvailability === "error" && (
+          <div className={styles.statusBlock} role="alert">
+            <p>{t("saveAccessError")}</p>
+            <button
+              type="button"
+              className={`${styles.actionButton} outline-button`}
+              onClick={() => void refreshSaves()}
+            >
+              {tc("tryAgain")}
+            </button>
+          </div>
+        )}
+
+        {saveAvailability === "empty" && (
+          <button
+            type="button"
+            className={`${styles.actionButton} green-button`}
+            onClick={() => router.push("/new-game")}
+          >
+            {t("play")}
+          </button>
+        )}
+
+        {saveAvailability === "available" && (
+          <>
+            <button
+              type="button"
+              className={`${styles.actionButton} green-button`}
+              onClick={handleContinue}
+              disabled={isContinuing}
+            >
+              {isContinuing ? tc("loading") : t("continue")}
+            </button>
+            <button
+              type="button"
+              className={`${styles.actionButton} outline-button`}
+              onClick={() => router.push("/new-game")}
+            >
+              {t("newGame")}
+            </button>
+            <button
+              type="button"
+              className={`${styles.actionButton} outline-button`}
+              onClick={() => router.push("/saves")}
+            >
+              {tc("load")}
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          className={`${styles.actionButton} outline-button`}
+          onClick={openSettingsModal}
+        >
+          {t("settings")}
+        </button>
+      </nav>
+    </main>
   );
 }

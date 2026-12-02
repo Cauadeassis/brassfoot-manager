@@ -9,6 +9,7 @@ import { getCompetitionName } from "../../../filters/labels";
 import { TeamBadge } from "../../badges";
 import { LayoutMode } from "../../../app/(game)/transfers/page";
 import useUIStore from "../../../stores/useUIStore";
+import { useLocale, useTranslations } from "next-intl";
 
 interface MatchRowProps {
   match: Match;
@@ -30,33 +31,50 @@ interface GetRoundLabelProps {
   match: Match;
   rules: CompetitionRules;
   matchesInThisRoundCount: number;
+  translations: {
+    round: (round: number) => string;
+    groupRound: (round: number) => string;
+    final: string;
+    semiFinal: string;
+    quarterFinal: string;
+    roundOf16: string;
+    roundOf32: string;
+  };
 }
 
-const roundLabelByMatchesQuantityMap: Record<number, string> = {
+type RoundLabelKey =
+  "final" | "semiFinal" | "quarterFinal" | "roundOf16" | "roundOf32";
+
+const roundLabelByMatchesQuantityMap: Record<number, RoundLabelKey> = {
   1: "final",
-  2: "semifinal",
-  4: "quartas",
-  8: "oitavas",
-  16: "16 avos",
+  2: "semiFinal",
+  4: "quarterFinal",
+  8: "roundOf16",
+  16: "roundOf32",
 };
 
 export const getRoundLabel = ({
   match,
   rules,
   matchesInThisRoundCount,
+  translations,
 }: GetRoundLabelProps): string => {
-  if (rules.format === "league") return `ROD ${match.round}`;
+  if (rules.format === "league") return translations.round(match.round);
   if (rules.format === "cup") {
     if (rules.hasGroupStage) {
       const groupStageTotalRounds = 3 * (rules.groupStageGamesPerRound || 1);
       if (match.round <= groupStageTotalRounds) {
-        return `GRUPOS - ROD ${match.round}`;
+        return translations.groupRound(match.round);
       }
     }
-    return roundLabelByMatchesQuantityMap[matchesInThisRoundCount];
+    const roundLabelKey =
+      roundLabelByMatchesQuantityMap[matchesInThisRoundCount];
+    return roundLabelKey
+      ? translations[roundLabelKey]
+      : translations.round(match.round);
   }
 
-  return `ROD ${match.round}`;
+  return translations.round(match.round);
 };
 
 interface GetResultClass {
@@ -85,6 +103,9 @@ export default function MatchRow({
   roundLabel,
   layoutMode = "desktop",
 }: MatchRowProps) {
+  const locale = useLocale();
+  const t = useTranslations("matchRow");
+  const tg = useTranslations("game");
   const homeTeam = useGameStore((state) => state.teams[match.homeTeamId]);
   const awayTeam = useGameStore((state) => state.teams[match.awayTeamId]);
   const isCompact = layoutMode !== "desktop";
@@ -107,7 +128,11 @@ export default function MatchRow({
     <div className={`${styles.matchRow} ${styles[layoutMode]}`}>
       <div className={styles.matchMeta}>
         <span className={`${styles.competition} ${styles[competitionClass]}`}>
-          {getCompetitionName({ length: 1, key: matchCompetition.id })}
+          {getCompetitionName({
+            length: 1,
+            key: matchCompetition.id,
+            locale,
+          })}
         </span>
         {shouldShowRound && <span className={styles.label}>{roundLabel}</span>}
       </div>
@@ -132,7 +157,7 @@ export default function MatchRow({
         <span
           className={`${styles.localTag} ${styles.label} ${isHome ? styles.home : ""}`}
         >
-          {isHome ? "CASA" : "FORA"}
+          {isHome ? t("home") : t("away")}
         </span>
       )}
       <span className={`${styles.label} ${styles.date}`}>{formattedDate}</span>
@@ -141,8 +166,8 @@ export default function MatchRow({
           type="button"
           className={styles.scoutButton}
           onClick={() => openScoutModal(opponentTeam.id)}
-          aria-label={`Analisar ${opponentTeam.name}`}
-          title="Analisar adversário"
+          aria-label={t("analyze", { name: opponentTeam.name })}
+          title={tg("analyzeOpponent")}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" />
@@ -150,7 +175,9 @@ export default function MatchRow({
           </svg>
         </button>
       )}
-      {shouldShowPending && <span className={styles.label}>PENDENTE</span>}
+      {shouldShowPending && (
+        <span className={styles.label}>{tg("pending")}</span>
+      )}
     </div>
   );
 }

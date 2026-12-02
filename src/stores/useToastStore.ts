@@ -3,21 +3,37 @@ import { create } from "zustand";
 export interface ToastItem {
   id: string;
   message: string;
+  messageKey?: ToastMessageKey;
+  values?: Record<string, string | number>;
   type: "ok" | "error" | "info";
 }
 
+export type ToastMessageKey =
+  | "saveProgressError"
+  | "saveAccessError"
+  | "marketOfferExpired"
+  | "marketTransferError"
+  | "marketOfferReceived"
+  | "marketListingUnavailable"
+  | "marketPlayerRemoved"
+  | "marketPlayerListed"
+  | "seasonStarted"
+  | "seasonNotFinished"
+  | "transferProposalAccepted"
+  | "transferProposalRejected";
+
 export interface ToastState {
   toasts: ToastItem[];
-  addToast: ({ message, type }: ToastProps) => void;
+  addToast: (props: ToastProps) => void;
   removeToast: (id: string) => void;
 }
 
 const useToastStore = create<ToastState>((set) => ({
   toasts: [],
-  addToast: ({ message, type }) => {
+  addToast: (props) => {
     const id = crypto.randomUUID();
     set((state) => ({
-      toasts: [...state.toasts, { id, message, type }],
+      toasts: [...state.toasts, { id, ...props, message: props.message ?? "" }],
     }));
 
     setTimeout(() => {
@@ -34,10 +50,15 @@ const useToastStore = create<ToastState>((set) => ({
 export default useToastStore;
 
 interface ToastProps {
-  message: string;
+  message?: string;
+  messageKey?: ToastMessageKey;
+  values?: Record<string, string | number>;
   type: "ok" | "error" | "info";
 }
 
-export function toast({ message, type }: ToastProps): void {
-  useToastStore.getState().addToast({ message, type });
+export function toast(props: ToastProps): void {
+  if (!props.message && !props.messageKey) {
+    throw new Error("A toast must provide either a message or a message key.");
+  }
+  useToastStore.getState().addToast(props);
 }

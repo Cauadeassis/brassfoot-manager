@@ -84,6 +84,28 @@
   }
 }
 
+.settingsButton {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 16px;
+  padding: 10px;
+  color: var(--dim-color);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  text-align: left;
+  letter-spacing: 0.5px;
+  text-transform: none;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--text-main);
+    background: var(--bg-hover);
+    outline: none;
+  }
+}
+
 .ativo {
   background: rgba(0, 230, 118, 0.1);
   color: var(--green);

@@ -33,6 +33,16 @@ export interface Player {
   stamina: number;
   history: PlayerHistoryMap;
   trophies: Trophies;
+  injury?: Injury | null;
+}
+
+export type InjurySeverity = "short" | "medium" | "high";
+
+export interface Injury {
+  severity: InjurySeverity;
+  remainingWeeks: number;
+  temporaryPhysicalPenalty: number;
+  permanentPhysicalPenalty: number;
 }
 
 export type PlayerHistoryMap = Record<HistoryKey, PlayerStatistics>;

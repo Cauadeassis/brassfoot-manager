@@ -303,7 +303,13 @@ function simulateBackgroundMatch({
   awayTeam,
   playersMap,
 }: SimulateBackgroundMatchProps): CPUMatchResult {
-  const engine = new MatchEngine(homeTeam, awayTeam, playersMap);
+  const engine = new MatchEngine(
+    homeTeam,
+    awayTeam,
+    playersMap,
+    undefined,
+    match.id,
+  );
   const summary = engine.simulateBackground();
   return {
     matchId: match.id,

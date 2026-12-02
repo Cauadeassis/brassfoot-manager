@@ -1,12 +1,12 @@
 "use client";
 import Navigation from "./_components/navigation";
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import MenuModal from "../../components/modals/menu";
 import styles from "./game.module.css";
 import MatchModal from "../../components/modals/match";
 import ScoutModal from "../../components/modals/scout";
 import PlayerModal from "../../components/modals/player";
-import Toast from "../../components/toast";
 import { useIsMobile } from "../../hooks";
 import TopBar from "./_components/topBar";
 export default function GameLayout({
@@ -14,13 +14,14 @@ export default function GameLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const t = useTranslations("common");
   const [hydrated, setHydrated] = useState(false);
   const isMobile = useIsMobile(800);
   useEffect(() => {
     setHydrated(true);
   }, []);
   if (!hydrated) {
-    return <div className={styles.loading}>Carregando save do jogo...</div>;
+    return <div className={styles.loading}>{t("loadingSave")}</div>;
   }
   return (
     <section className={styles.gameScreen}>
@@ -36,7 +37,6 @@ export default function GameLayout({
         <main>{children}</main>
       </div>
 
-      <Toast />
       <MatchModal />
       <ScoutModal />
       <MenuModal />

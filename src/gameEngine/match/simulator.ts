@@ -1,6 +1,6 @@
 import { GoalkeeperSkills, AttackerSkills } from "../../types/player";
 import { Player } from "../../types/player";
-import { MatchTeamsNumbers, Shot } from "../../types/match";
+import { MatchTeamsNumbers, ShotResultMap } from "../../types/match";
 
 export interface SimulateShotProps {
   shooterShootingAttribute: number;
@@ -14,11 +14,64 @@ export interface SimulateCornerProps {
   goalkeeper: Player;
 }
 
+export interface SimulateFreeKickProps {
+  freeKickTaker: Player;
+  goalkeeper: Player;
+  distanceFromGoal: number;
+}
+
+export interface SimulateSetPieceShotProps {
+  shooter: Player;
+  goalkeeper: Player;
+  setPiece: "penalty" | "free_kick";
+  distanceFromGoal: number;
+}
+
+export type SetPieceShotOutcome = "missed" | "blocked" | "saved" | "goal";
+
+export function simulateSetPieceShot({
+  shooter,
+  goalkeeper,
+  setPiece,
+  distanceFromGoal,
+}: SimulateSetPieceShotProps): SetPieceShotOutcome {
+  const goalkeeperSkills = goalkeeper.currentSkills as GoalkeeperSkills;
+  const shooting = shooter.currentSkills.shooting;
+  const reflexes = goalkeeperSkills.reflexes;
+
+  if (setPiece === "penalty") {
+    if (Math.random() >= 0.9) return "missed";
+    const goalChance = Math.min(
+      0.9,
+      Math.max(0.1, (75 + shooting - reflexes) / 100),
+    );
+    return Math.random() < goalChance ? "goal" : "saved";
+  }
+
+  const skills = shooter.currentSkills as AttackerSkills;
+  const accuracy = Math.min(
+    0.9,
+    Math.max(
+      0.1,
+      (skills.shooting * 0.75 + skills.vision * 0.25) / 100 -
+        (distanceFromGoal - 20) * 0.015,
+    ),
+  );
+  if (Math.random() >= accuracy) return "missed";
+  if (Math.random() < 0.2) return "blocked";
+
+  const goalChance = Math.min(
+    0.9,
+    Math.max(0.1, (50 + shooting - reflexes) / 100),
+  );
+  return Math.random() < goalChance ? "goal" : "saved";
+}
+
 export function simulateShot({
   shooterShootingAttribute,
   goalkeeperReflexesAttribute,
   isPenaltyKick = false,
-}: SimulateShotProps): Shot["result"] {
+}: SimulateShotProps): ShotResultMap["open_play"] {
   const maximumShotOnTargetChance = 0.8;
   const minimumShotOnTargetChance = 0.1;
   const penaltyShotOnTargetChance = 0.9;
@@ -49,7 +102,7 @@ export function simulateCorner({
   cornerTaker,
   headerPlayer,
   goalkeeper,
-}: SimulateCornerProps): Shot["result"] {
+}: SimulateCornerProps): ShotResultMap["corner"] {
   const takerSkills = cornerTaker.currentSkills as AttackerSkills;
   const cornerQualityChance = Math.min(
     0.9,
@@ -66,6 +119,28 @@ export function simulateCorner({
     goalkeeperReflexesAttribute: goalkeeperSkills.reflexes,
   });
   return headerResult === "corner" ? "defended" : headerResult;
+}
+
+export function simulateFreeKick({
+  freeKickTaker,
+  goalkeeper,
+  distanceFromGoal,
+}: SimulateFreeKickProps): ShotResultMap["free_kick"] {
+  const takerSkills = freeKickTaker.currentSkills as AttackerSkills;
+  const skillsWeight =
+    (takerSkills.shooting * 0.75 + takerSkills.vision * 0.25) / 100;
+  let shotOnTargetChance = skillsWeight - (distanceFromGoal - 20) * 0.015;
+  shotOnTargetChance = Math.min(0.9, Math.max(0.1, shotOnTargetChance));
+  const missedShot = Math.random() >= shotOnTargetChance;
+  if (missedShot) return "missed";
+  const blockedByBarrier = Math.random() >= shotOnTargetChance;
+  if (blockedByBarrier) return "blocked";
+  const goalkeeperSkills = goalkeeper.currentSkills as GoalkeeperSkills;
+  const result = simulateShot({
+    shooterShootingAttribute: freeKickTaker.currentSkills.shooting,
+    goalkeeperReflexesAttribute: goalkeeperSkills.reflexes,
+  });
+  return result === "corner" ? "defended" : result;
 }
 
 interface CalculatePossessionProps {

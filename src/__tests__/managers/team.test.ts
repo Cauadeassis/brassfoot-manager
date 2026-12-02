@@ -4,6 +4,7 @@ import {
   assignShirtNumbers,
   getGoalkeeper,
   getSquad,
+  getStarters,
   getTeamStats,
   initialTeamStatistics,
   processTransfer,
@@ -212,6 +213,22 @@ describe("Team Management", () => {
       expect(() => {
         getGoalkeeper({ team: argentina, playersMap: mockPlayersMap });
       }).toThrow();
+    });
+
+    it("replaces injured starters with healthy squad players", () => {
+      argentina.squad.playerIds.push("DiMaria");
+      mockPlayersMap.LionelMessi.injury = {
+        severity: "short",
+        remainingWeeks: 1,
+        temporaryPhysicalPenalty: 2,
+        permanentPhysicalPenalty: 0,
+      };
+
+      expect(
+        getStarters({ team: argentina, playersMap: mockPlayersMap }).map(
+          (player) => player.id,
+        ),
+      ).toEqual(["DibuMartinez", "DiMaria"]);
     });
   });
 

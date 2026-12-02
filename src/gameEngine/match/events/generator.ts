@@ -1,16 +1,20 @@
 import {
   MatchEvent,
-  EventType,
   MatchTeams,
   Shot,
   ShotLog,
   MatchSide,
   MatchTeamsNumbers,
+  FoulSetPiece,
+  SetPieceOutcome,
+  Foul,
+  FoulIncident,
 } from "../../../types/match";
 import { simulateOpportunities } from "../orchestrator";
-import { getRandom } from "../../../utils";
-import { getSquad } from "../../team";
+import { getGoalkeeper, getSquad, getStarters } from "../../team";
 import { Player } from "../../../types/player";
+import { simulateFoul } from "../fouls";
+import { simulateSetPieceShot } from "../simulator";
 
 interface GenerateMinutesProperties {
   eventQuantity: number;
@@ -29,6 +33,17 @@ interface MapToEventsProperties {
   shield: string;
 }
 
+function getShotFromLog(log: ShotLog): Shot {
+  switch (log.type) {
+    case "open_play":
+      return { type: "open_play", result: log.result };
+    case "corner":
+      return { type: "corner", result: log.result };
+    case "free_kick":
+      return { type: "free_kick", result: log.result };
+  }
+}
+
 export function generateMinutes({
   eventQuantity,
   minimumMinute,
@@ -44,30 +59,12 @@ export function generateMinutes({
   return Array.from(minutesSet).sort((a, b) => a - b);
 }
 
-const EVENT_MAP: Record<Shot["type"], Record<string, EventType>> = {
-  corner: {
-    goal: "corner_goal",
-    defended: "corner_defended",
-    missed: "corner_missed",
-  },
-  open_play: {
-    goal: "goal",
-    defended: "shot_defended_caught",
-    corner: "shot_defended_corner",
-    missed: "shot_missed",
-  },
-};
-
-const SUBSEQUENT_EVENT_TYPES = new Set(["corner", "penalty", "freeKick"]);
-
 function mapToEvents({
   logs,
   side,
   shield,
 }: MapToEventsProperties): MatchEvent[] {
-  const baseEventsQuantity = logs.filter(
-    (log) => !SUBSEQUENT_EVENT_TYPES.has(log.type),
-  ).length;
+  const baseEventsQuantity = logs.filter((log) => log.type !== "corner").length;
 
   const baseMinutes = generateMinutes({
     eventQuantity: baseEventsQuantity,
@@ -80,14 +77,15 @@ function mapToEvents({
 
   logs.forEach((log) => {
     const isSubsequentEvent =
-      SUBSEQUENT_EVENT_TYPES.has(log.type) && generatedEvents.length > 0;
+      log.type === "corner" && generatedEvents.length > 0;
     const eventMinute = isSubsequentEvent
       ? generatedEvents[generatedEvents.length - 1].minute
       : (baseMinutes[baseMinuteIndex++] ?? 90);
 
     generatedEvents.push({
       minute: eventMinute,
-      type: EVENT_MAP[log.type]?.[log.result] ?? "shot_missed",
+      type: "shot",
+      shot: getShotFromLog(log),
       side,
       shield,
       shooter: log.shooter,
@@ -126,65 +124,121 @@ function generateShotEvents({
   ];
 }
 
-interface GenerateCardEventsProps extends MatchTeams {
+interface GenerateTeamEventsProps extends MatchTeams {
   playersMap: Record<string, Player>;
 }
 
-function generateCardEvents({
+export function createFoulEvent({
+  foul,
+  outcome,
+  minute,
+  fouledTeamIsHome,
+  homeTeam,
+  awayTeam,
+  goalkeeper,
+}: {
+  foul: FoulIncident;
+  outcome: SetPieceOutcome;
+  minute: number;
+  fouledTeamIsHome: boolean;
+  homeTeam: MatchTeams["homeTeam"];
+  awayTeam: MatchTeams["awayTeam"];
+  goalkeeper: Player;
+}): MatchEvent {
+  const sufferedTeam = fouledTeamIsHome ? homeTeam : awayTeam;
+  let completedFoul: Foul;
+  if (foul.setPiece === "penalty") {
+    if (outcome === "blocked") {
+      throw new Error("A penalty cannot be blocked by a wall.");
+    }
+    completedFoul = {
+      ...foul,
+      setPiece: "penalty",
+      outcome,
+      ...(outcome === "saved" && { goalkeeper }),
+    };
+  } else {
+    completedFoul = {
+      ...foul,
+      setPiece: "free_kick",
+      outcome,
+      ...(outcome === "saved" && { goalkeeper }),
+    };
+  }
+
+  return {
+    minute,
+    type: "foul",
+    side: fouledTeamIsHome ? "home" : "away",
+    shield: sufferedTeam.shield,
+    foul: completedFoul,
+  };
+}
+
+function generateFoulEvents({
   homeTeam,
   awayTeam,
   playersMap,
-}: GenerateCardEventsProps): MatchEvent[] {
-  const homeSquad = getSquad({ team: homeTeam, playersMap }) || [];
-  const awaySquad = getSquad({ team: awayTeam, playersMap }) || [];
-  const allPlayers = [...homeSquad, ...awaySquad];
-  const cardEvents: MatchEvent[] = [];
-
-  generateMinutes({
-    eventQuantity: Math.floor(1 + Math.random() * 3),
+}: GenerateTeamEventsProps): MatchEvent[] {
+  const homePlayers = getStarters({ team: homeTeam, playersMap }).filter(
+    (player) => !player.injury,
+  );
+  const awayPlayers = getStarters({ team: awayTeam, playersMap }).filter(
+    (player) => !player.injury,
+  );
+  const setPieces: FoulSetPiece[] = ["free_kick", "free_kick"];
+  if (Math.random() < 0.25) setPieces.push("penalty");
+  const minutes = generateMinutes({
+    eventQuantity: setPieces.length,
     minimumMinute: 1,
     maximumMinute: 90,
-  }).forEach((minute) => {
-    const penalizedPlayer = getRandom({ array: allPlayers });
-    const side = homeSquad.includes(penalizedPlayer) ? "home" : "away";
-    const shield = side === "home" ? homeTeam.shield : awayTeam.shield;
+  });
+  const foulEvents: MatchEvent[] = [];
 
-    cardEvents.push({
-      minute,
-      type: "yellow_card",
-      side,
-      shield,
-      shooter: penalizedPlayer,
+  setPieces.forEach((setPiece, index) => {
+    const minute = minutes[index];
+    const fouledTeamIsHome = Math.random() < 0.5;
+    const fouledTeamPlayers = fouledTeamIsHome ? homePlayers : awayPlayers;
+    const opposingTeamPlayers = fouledTeamIsHome ? awayPlayers : homePlayers;
+    const defendingTeam = fouledTeamIsHome ? awayTeam : homeTeam;
+    const goalkeeper = getGoalkeeper({
+      team: defendingTeam,
+      playersMap,
     });
+    const foul = simulateFoul({
+      fouledTeamPlayers,
+      opposingTeamPlayers,
+      setPiece,
+    });
+    if (!foul) return;
+    const outcome = simulateSetPieceShot({
+      shooter: foul.playerSuffered,
+      goalkeeper,
+      setPiece,
+      distanceFromGoal: foul.distanceFromGoal,
+    });
+
+    foulEvents.push(
+      createFoulEvent({
+        foul,
+        outcome,
+        minute,
+        fouledTeamIsHome,
+        homeTeam,
+        awayTeam,
+        goalkeeper,
+      }),
+    );
   });
 
-  if (Math.random() < 0.15) {
-    const minute = generateMinutes({
-      eventQuantity: 1,
-      minimumMinute: 20,
-      maximumMinute: 90,
-    })[0];
-    const penalizedPlayer = getRandom({ array: allPlayers });
-    const side = homeSquad.includes(penalizedPlayer) ? "home" : "away";
-    const shield = side === "home" ? homeTeam.shield : awayTeam.shield;
-
-    cardEvents.push({
-      minute,
-      type: "red_card",
-      side,
-      shield,
-      shooter: penalizedPlayer,
-    });
-  }
-
-  return cardEvents;
+  return foulEvents;
 }
 
 function generateSubstitutionEvents({
   homeTeam,
   awayTeam,
   playersMap,
-}: GenerateCardEventsProps): MatchEvent[] {
+}: GenerateTeamEventsProps): MatchEvent[] {
   const substitutionEvents: MatchEvent[] = [];
   const teamsData = [
     { team: homeTeam, side: "home" as const },
@@ -192,16 +246,31 @@ function generateSubstitutionEvents({
   ];
 
   teamsData.forEach(({ team, side }) => {
-    const squad = getSquad({ team, playersMap }) || [];
+    const starterIds = new Set(team.squad.starterIds);
+    const playersOut = getStarters({ team, playersMap }).filter(
+      (player) => !player.injury,
+    );
+    const playersIn = getSquad({ team, playersMap }).filter(
+      (player) => !player.injury && !starterIds.has(player.id),
+    );
+
     [60, 65, 75]
       .filter(() => Math.random() < 0.7)
       .forEach((baseMinute) => {
+        if (playersOut.length === 0 || playersIn.length === 0) return;
+
+        const playerOutIndex = Math.floor(Math.random() * playersOut.length);
+        const playerInIndex = Math.floor(Math.random() * playersIn.length);
+        const [playerOut] = playersOut.splice(playerOutIndex, 1);
+        const [playerIn] = playersIn.splice(playerInIndex, 1);
+
         substitutionEvents.push({
           minute: baseMinute + Math.floor(Math.random() * 5),
           type: "substitution" as const,
           side,
           shield: team.shield,
-          shooter: getRandom({ array: squad.slice(11) }),
+          playerOut,
+          playerIn,
         });
       });
   });
@@ -209,7 +278,7 @@ function generateSubstitutionEvents({
   return substitutionEvents;
 }
 
-interface GenerateEventsProps extends GenerateCardEventsProps {
+interface GenerateEventsProps extends GenerateTeamEventsProps {
   possession: MatchTeamsNumbers;
 }
 export function generateEvents({
@@ -220,7 +289,7 @@ export function generateEvents({
 }: GenerateEventsProps): MatchEvent[] {
   return [
     ...generateShotEvents({ possession, homeTeam, awayTeam, playersMap }),
-    ...generateCardEvents({ homeTeam, awayTeam, playersMap }),
+    ...generateFoulEvents({ homeTeam, awayTeam, playersMap }),
     ...generateSubstitutionEvents({ homeTeam, awayTeam, playersMap }),
   ].sort((a, b) => a.minute - b.minute);
 }

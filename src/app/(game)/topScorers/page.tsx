@@ -20,6 +20,7 @@ import { getCompetitionName } from "../../../filters/labels";
 import { getLayoutMode } from "../dashboard/_components/matchList";
 import { getPlayerStats } from "../../../gameEngine/player";
 import { CompetitionId } from "../../../types/competition";
+import { useLocale, useTranslations } from "next-intl";
 
 export interface ScorerPlayer extends Player {
   teamName: string;
@@ -27,6 +28,9 @@ export interface ScorerPlayer extends Player {
   activeStats: PlayerStatistics;
 }
 export default function TopScorers() {
+  const locale = useLocale();
+  const t = useTranslations("topScorers");
+  const tc = useTranslations("common");
   const teamsDict = useGameStore((state) => state.teams);
   const userTeamId = useGameStore((state) => state.userTeamId);
   const season = useGameStore((state) => state.season);
@@ -55,21 +59,21 @@ export default function TopScorers() {
   });
 
   const POSITIONS_DATA = useMemo(
-    () => (modality ? getPositionsData(modality) : null),
-    [modality],
+    () => (modality ? getPositionsData(modality, locale) : null),
+    [locale, modality],
   );
   const positionsOptions = useMemo(
-    () => getPositionsOptions({ modality }),
-    [modality],
+    () => getPositionsOptions({ modality, locale }),
+    [locale, modality],
   );
 
   const competitionOptions = useMemo(() => {
     const opts = Object.values(competitionsDict).map((c) => ({
       value: c.id,
-      label: getCompetitionName({ length: 1, key: c.id }),
+      label: getCompetitionName({ length: 1, key: c.id, locale }),
     }));
-    return [{ value: "all", label: "Todas as Competições" }, ...opts];
-  }, [competitionsDict]);
+    return [{ value: "all", label: t("allCompetitions") }, ...opts];
+  }, [competitionsDict, locale, t]);
   const top20Scorers = useMemo(() => {
     const queryLower = searchQuery.toLowerCase();
     const teamQueryLower = teamSearchQuery.trim().toLowerCase();
@@ -127,23 +131,20 @@ export default function TopScorers() {
   if (!modality || !userTeamId || !POSITIONS_DATA) return null;
 
   const competitionName = useMemo(() => {
-    if (competitionId === "all") return "Geral";
+    if (competitionId === "all") return t("all");
     try {
-      return getCompetitionName({ length: 1, key: competitionId });
+      return getCompetitionName({ length: 1, key: competitionId, locale });
     } catch (error) {
-      return "Competição desconhecida";
+      return t("unknownCompetition");
     }
-  }, [competitionId]);
+  }, [competitionId, locale, t]);
 
-  const emptyMessage =
-    position === "GK"
-      ? "Nenhuma defesa registrada ainda."
-      : "Nenhum gol marcado ainda.";
+  const emptyMessage = position === "GK" ? t("noDefenses") : t("noGoals");
 
   return (
     <section>
       <SectionHeader
-        title="ARTILHARIA"
+        title={t("title")}
         meta={[
           ` — ${competitionName}`,
           position !== "all"
@@ -151,19 +152,19 @@ export default function TopScorers() {
             : null,
           teamSearchQuery ? ` — ${teamSearchQuery}` : null,
         ].filter(Boolean)}
-        defaultMeta=" — top 20"
+        defaultMeta={` — ${t("topTwenty")}`}
       />
 
       <FiltersContainer>
         <FormInput
-          placeholder="Buscar jogador..."
+          placeholder={tc("searchPlayer")}
           value={searchQuery}
           onChange={(e) =>
             setFilter("topScorersPage", "searchQuery", e.target.value)
           }
         />
         <FormInput
-          placeholder="Buscar time..."
+          placeholder={tc("searchTeam")}
           value={teamSearchQuery}
           onChange={(e) =>
             setFilter("topScorersPage", "teamSearchQuery", e.target.value)
@@ -206,21 +207,21 @@ export default function TopScorers() {
           <thead>
             <tr>
               <th>#</th>
-              <th>Jogador</th>
-              <th>Time</th>
-              <th>Posição</th>
+              <th>{tc("player")}</th>
+              <th>{tc("team")}</th>
+              <th>{tc("position")}</th>
               <th
                 onClick={() => handleSort("matchesPlayed")}
                 style={{ cursor: "pointer" }}
               >
-                Partidas {getSortIcon("matchesPlayed")}
+                {t("matches")} {getSortIcon("matchesPlayed")}
               </th>
               {position === "GK" ? (
                 <th
                   onClick={() => handleSort("defenses")}
                   style={{ cursor: "pointer" }}
                 >
-                  Defesas {getSortIcon("defenses")}
+                  {t("defenses")} {getSortIcon("defenses")}
                 </th>
               ) : (
                 <>
@@ -228,13 +229,13 @@ export default function TopScorers() {
                     onClick={() => handleSort("goals")}
                     style={{ cursor: "pointer" }}
                   >
-                    Gols {getSortIcon("goals")}
+                    {t("goals")} {getSortIcon("goals")}
                   </th>
                   <th
                     onClick={() => handleSort("assists")}
                     style={{ cursor: "pointer" }}
                   >
-                    Assistências {getSortIcon("assists")}
+                    {t("assists")} {getSortIcon("assists")}
                   </th>
                 </>
               )}

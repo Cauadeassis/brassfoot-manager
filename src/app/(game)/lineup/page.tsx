@@ -2,33 +2,26 @@
 import React, { useMemo, useState } from "react";
 import useGameStore from "../../../stores/useGameStore";
 import SquadPlayerRow from "../../../components/rows/squadPlayer";
-import { FormationType } from "../../../data/formations";
-import { PlayStyle, Team } from "../../../types/team";
 import styles from "./lineup.module.css";
-import {
-  FiltersContainer,
-  FormButton,
-  FormSelect,
-} from "../../../filters/components";
-import {
-  formationOptions,
-  playStyleOptions,
-} from "../../../filters/selectOptions";
+import { FiltersContainer, FormButton } from "../../../filters/components";
+import TakersPanel from "../../../components/panels/Takers";
 import SectionHeader from "../_components/sectionHeader";
 import { getSquad } from "../../../gameEngine/team";
 import { getTeamBaseModifiers } from "../../../gameEngine/match/orchestrator";
-import { SubstitutionLog, TakersPanel } from "./components";
+import { SubstitutionLog } from "./components";
 import FootballField from "../../../components/footballField";
 import useFootballFieldData from "../../../components/footballField/useFootballFieldData";
-import TacticsPanel from "../../../components/tacticsPanel";
+import ModifiersPanel from "../../../components/panels/Modifiers";
+import TacticsPanel from "../../../components/panels/Tactics";
 import { getLayoutMode } from "../dashboard/_components/matchList";
 import { Player } from "../../../types/player";
+import { useTranslations } from "next-intl";
 export default function Lineup() {
+  const t = useTranslations("lineup");
   const [shirtLabelMode, setShirtLabelMode] = useState<"number" | "position">(
     "number",
   );
   const userTeamId = useGameStore((state) => state.userTeamId);
-  const changeTactics = useGameStore((state) => state.changeTactics);
   const userTeam = useGameStore((state) => state.teams[userTeamId!]);
   const playersMap = useGameStore((state) => state.players);
 
@@ -66,27 +59,8 @@ export default function Lineup() {
   });
 
   if (!userTeamId || !userTeam || !modifiers) {
-    return <p>Carregando gerenciador tático...</p>;
+    return <p>{t("loading")}</p>;
   }
-
-  const { formation, style: playStyle } = userTeam.tactics;
-
-  const handleFormationChange = (
-    event: React.ChangeEvent<HTMLSelectElement>,
-  ) => {
-    const newFormation = event.target.value as FormationType;
-    changeTactics({
-      teamId: userTeamId,
-      payload: { formation: newFormation },
-    });
-  };
-
-  const handlePlayStyleChange = (
-    event: React.ChangeEvent<HTMLSelectElement>,
-  ) => {
-    const newStyle = event.target.value as PlayStyle;
-    changeTactics({ teamId: userTeamId, payload: { style: newStyle } });
-  };
 
   const toggleShirtLabelMode = () => {
     setShirtLabelMode((currentMode) =>
@@ -94,51 +68,27 @@ export default function Lineup() {
     );
   };
 
-  const handleTakerChange = (
-    role: keyof Team["tactics"]["takers"],
-    playerId: string,
-  ) => {
-    changeTactics({
-      teamId: userTeamId,
-      payload: {
-        takers: { ...(userTeam.tactics.takers || {}), [role]: playerId },
-      },
-    });
-    const takers = userTeam.tactics.takers;
-    if (takers.penalty)
-      console.log(`Pênalti: ${playersMap[takers.penalty].name}`);
-    if (takers.corner)
-      console.log(`Escanteio: ${playersMap[takers.corner].name}`);
-    if (takers.freeKick)
-      console.log(`Falta: ${playersMap[takers.freeKick].name}`);
-  };
-
   return (
     <section className={styles.lineupSection}>
-      <SectionHeader title="ESCALAÇÃO" meta={[` & TÁTICAS`]} />
+      <SectionHeader title={t("title")} meta={[t("tactics")]} />
       <FiltersContainer>
-        <FormSelect
-          value={formation}
-          options={formationOptions}
-          onChange={handleFormationChange}
-        />
-        <FormSelect
-          value={playStyle}
-          options={playStyleOptions}
-          onChange={handlePlayStyleChange}
-        />
+        <TacticsPanel teamId={userTeamId} />
         <FormButton
           type="button"
-          aria-label={`Exibição atual: ${shirtLabelMode === "number" ? "Número" : "Posição"}. Alternar exibição.`}
-          title={`Alternar para ${shirtLabelMode === "number" ? "Posição" : "Número"}`}
+          aria-label={t("displayCurrent", {
+            mode: shirtLabelMode === "number" ? t("number") : t("position"),
+          })}
+          title={t("switchDisplay", {
+            mode: shirtLabelMode === "number" ? t("position") : t("number"),
+          })}
           onClick={toggleShirtLabelMode}
         >
-          {shirtLabelMode === "number" ? "Número" : "Posição"}
+          {shirtLabelMode === "number" ? t("number") : t("position")}
         </FormButton>
       </FiltersContainer>
       <div className={styles.fieldRow}>
         <aside>
-          <TacticsPanel modifiers={modifiers} />
+          <ModifiersPanel modifiers={modifiers} />
           <SubstitutionLog events={substitutionEvents} />
         </aside>
         <FootballField
@@ -147,17 +97,13 @@ export default function Lineup() {
           shirtLabelMode={shirtLabelMode}
         />
         <aside>
-          <TakersPanel
-            starters={startersList}
-            takers={userTeam.tactics.takers || {}}
-            onTakerChange={handleTakerChange}
-          />
+          <TakersPanel teamId={userTeamId} starters={startersList} />
         </aside>
       </div>
-      <h3>Reservas / Banco</h3>
+      <h3>{t("bench")}</h3>
       <div className="elenco-lista">
         {benchPlayers.length === 0 ? (
-          <p className="text-muted">Nenhum jogador no banco.</p>
+          <p className="text-muted">{t("noBench")}</p>
         ) : (
           benchPlayers.map((player) => (
             <SquadPlayerRow

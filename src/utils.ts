@@ -48,17 +48,18 @@ const moneyFormatMap = [
 export function formatMoney(
   value: number | string,
   maximumFractionDigits = 1,
+  locale = "pt-BR",
 ): string {
   const numericValue = Number(value);
   const formatRule = moneyFormatMap.find(
     ({ divisor }) => Math.abs(numericValue) >= divisor,
   );
-  if (!formatRule) return new Intl.NumberFormat("pt-BR").format(numericValue);
+  if (!formatRule) return new Intl.NumberFormat(locale).format(numericValue);
 
   const reducedValue = numericValue / formatRule.divisor;
 
   return (
-    new Intl.NumberFormat("pt-BR", { maximumFractionDigits }).format(
+    new Intl.NumberFormat(locale, { maximumFractionDigits }).format(
       reducedValue,
     ) + formatRule.suffix
   );

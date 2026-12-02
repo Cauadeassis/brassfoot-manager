@@ -4,6 +4,7 @@ import { NationalityBadge, OverallBadge, PositionBadge } from "../../badges";
 import { Player } from "../../../types/player";
 import ShirtIcon, { Uniform } from "../../football-badges/shirts";
 import useUIStore from "../../../stores/useUIStore";
+import { useTranslations } from "next-intl";
 
 interface MobilePlayerCardProps {
   player: Player;
@@ -28,6 +29,8 @@ export default function MobilePlayerCard({
   actionButton,
   customValue,
 }: MobilePlayerCardProps) {
+  const t = useTranslations("player");
+  const tr = useTranslations("teamRows");
   const openPlayerModal = useUIStore((state) => state.openPlayerModal);
 
   return (
@@ -49,7 +52,7 @@ export default function MobilePlayerCard({
             type="button"
             className={styles.playerNameButton}
             onClick={() => openPlayerModal(player.id)}
-            aria-label={`Ver detalhes de ${player.name}`}
+            aria-label={tr("viewPlayer", { name: player.name })}
           >
             <strong className={styles.name}>{player.name}</strong>
           </button>
@@ -57,7 +60,9 @@ export default function MobilePlayerCard({
             <PositionBadge position={player.position} isMobile={true} />
             <OverallBadge overall={player.overall} />
             <NationalityBadge nationality={player.nationality} />
-            <span className={styles.age}>{player.age} anos</span>
+            <span className={styles.age}>
+              {t("yearsOld", { count: player.age })}
+            </span>
           </div>
         </div>
 
@@ -76,7 +81,7 @@ export default function MobilePlayerCard({
           className={styles[actionButton.type]}
         >
           {actionButton.label ??
-            (actionButton.type === "buy" ? "COMPRAR" : "VENDER")}
+            (actionButton.type === "buy" ? t("buy") : t("sell"))}
         </button>
       )}
     </div>

@@ -5,6 +5,7 @@ import {
 } from "../../gameEngine/calendar/advance";
 import { GameState, SimulationInterrupt } from "../../types/state";
 import type { CalendarActions, GameStore } from "../types";
+import { advanceSeason as runSeasonAdvance } from "../../gameEngine/season";
 
 export const createCalendarSlice: StateCreator<
   GameStore,
@@ -24,5 +25,13 @@ export const createCalendarSlice: StateCreator<
     });
     if (!outcome) throw new Error("A simulação não retornou um resultado.");
     return outcome;
+  },
+
+  advanceSeason: () => {
+    let advanced = false;
+    set((state) => {
+      advanced = runSeasonAdvance(state as unknown as GameState);
+    });
+    return advanced;
   },
 });
