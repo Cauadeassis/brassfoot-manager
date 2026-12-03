@@ -652,6 +652,45 @@ describe("Team Management", () => {
       const stats2027 = getTeamStats({ team: argentina, season: 2027 });
       expect(stats2027).toEqual(initialTeamStatistics);
     });
+
+    it("Should isolate statistics by competition", () => {
+      argentina.history = {
+        "2026_BR_league_A": {
+          points: 3,
+          wins: 1,
+          draws: 0,
+          losses: 0,
+          goalsFor: 2,
+          goalsAgainst: 1,
+          matchesPlayed: 1,
+        },
+        "2026_BR_cup": {
+          points: 6,
+          wins: 2,
+          draws: 0,
+          losses: 0,
+          goalsFor: 4,
+          goalsAgainst: 0,
+          matchesPlayed: 2,
+        },
+      };
+
+      expect(
+        getTeamStats({
+          team: argentina,
+          season: 2026,
+          competitionId: "BR_league_A",
+        }),
+      ).toEqual({
+        points: 3,
+        wins: 1,
+        draws: 0,
+        losses: 0,
+        goalsFor: 2,
+        goalsAgainst: 1,
+        matchesPlayed: 1,
+      });
+    });
   });
 
   describe("Transfers", () => {

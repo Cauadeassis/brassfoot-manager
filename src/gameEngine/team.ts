@@ -58,13 +58,17 @@ export const getTeamStats = ({
 
   const filteredStats = entries
     .filter(([historyKey]) => {
+      const separatorIndex = historyKey.indexOf("_");
+      const historySeason =
+        separatorIndex === -1 ? "" : historyKey.slice(0, separatorIndex);
+      const historyCompetitionId =
+        separatorIndex === -1
+          ? historyKey
+          : historyKey.slice(separatorIndex + 1);
       const matchesSeason =
-        season === undefined || historyKey.startsWith(`${season}_`);
+        season === undefined || historySeason === String(season);
       const matchesCompetition =
-        !competitionId ||
-        historyKey === competitionId ||
-        historyKey.endsWith(`_${competitionId}`) ||
-        historyKey.includes(`_${competitionId}_`);
+        !competitionId || historyCompetitionId === competitionId;
 
       return matchesSeason && matchesCompetition;
     })

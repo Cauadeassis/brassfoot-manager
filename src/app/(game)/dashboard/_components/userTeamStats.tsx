@@ -36,11 +36,15 @@ const UserTeamStats = ({
   }, [userTeam, players, currentDate]);
   const stats = useMemo(() => {
     if (!userTeam) return null;
-    const [season, nationalLeagueId] = historyKey.split("_");
+    const separatorIndex = historyKey.indexOf("_");
+    const season = Number(historyKey.slice(0, separatorIndex));
+    const nationalLeagueId = historyKey.slice(
+      separatorIndex + 1,
+    ) as CompetitionId;
     const teamStats = getTeamStats({
       team: userTeam,
-      season: Number(season),
-      competitionId: nationalLeagueId as CompetitionId,
+      season,
+      competitionId: nationalLeagueId,
     });
     const goalDifference = teamStats.goalsFor - teamStats.goalsAgainst;
     const position = getTeamPosition({

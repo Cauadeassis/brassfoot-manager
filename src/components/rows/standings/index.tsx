@@ -31,21 +31,23 @@ function StandingsRow({
   zone,
 }: StandingsRowProps) {
   const userTeamId = useGameStore((state) => state.userTeamId);
-  const [season, competitionId] = historyKey.split("_");
+  const separatorIndex = historyKey.indexOf("_");
+  const season = Number(historyKey.slice(0, separatorIndex));
+  const competitionId = historyKey.slice(separatorIndex + 1) as CompetitionId;
   const { wins, draws, losses, goalsFor, goalsAgainst, points } = getTeamStats({
     team,
-    season: Number(season),
-    competitionId: competitionId as CompetitionId,
+    season,
+    competitionId,
   });
   const goalsDifference = goalsFor - goalsAgainst;
   const sign = Math.sign(goalsDifference) as 1 | 0 | -1;
   const { prefix, color: gdColorClass } = goalDifferenceMap[sign];
   const formattedGD = `${prefix}${goalsDifference}`;
   const isUserTeam = team.id === userTeamId;
-  const rowClass = isUserTeam
-    ? styles.greenHighlight
-    : zone?.rowClass
-      ? styles[zone.rowClass]
+  const rowClass = zone?.rowClass
+    ? styles[zone.rowClass]
+    : isUserTeam
+      ? styles.greenHighlight
       : "";
   return (
     <tr className={`${styles.standingsRow} ${rowClass}`}>

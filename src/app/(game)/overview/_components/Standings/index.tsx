@@ -53,6 +53,7 @@ export default function Standings() {
     const TOP_COLORS = ["blue-color", "green-color"];
 
     outputs.forEach((targetCompetition) => {
+      if (targetCompetition.isRelegation) return;
       const label = getCompetitionName({
         key: targetCompetition.id,
         locale,
@@ -68,8 +69,34 @@ export default function Standings() {
       topIdx += targetCompetition.slots;
     });
 
+    const relegationOutput = outputs.find(
+      (targetCompetition) => targetCompetition.isRelegation,
+    );
+    if (relegationOutput) {
+      const label = getCompetitionName({
+        key: relegationOutput.id,
+        locale,
+      });
+      const startIdx = Math.max(
+        0,
+        divisionAStandings.length - relegationOutput.slots,
+      );
+      for (let i = startIdx; i < divisionAStandings.length; i++) {
+        zones[i] = {
+          colorClass: "red-color",
+          rowClass: "redHighlight",
+          label,
+        };
+      }
+      legend.push({
+        colorClass: "red-color",
+        rowClass: "redHighlight",
+        label,
+      });
+    }
+
     return { rowZones: zones, legendItems: legend };
-  }, [competition, locale]);
+  }, [competition, divisionAStandings.length, locale]);
 
   if (!competitionId) {
     return (

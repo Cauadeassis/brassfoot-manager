@@ -1,5 +1,5 @@
 import NATIONALITIES_DATA from "../../data/nationalities";
-import { CompetitionId } from "../../types/competition";
+import { Competition, CompetitionId } from "../../types/competition";
 import { Team } from "../../types/team";
 import { getTeamStats } from "../team";
 interface GetStandingsProps {
@@ -75,4 +75,50 @@ export const getTeamPosition = ({
   const standings = getStandings({ teams, competitionId, season, division });
   const index = standings.findIndex((team) => team.id === teamId);
   return index !== -1 ? index + 1 : 0;
+};
+
+interface ApplyDivisionMovementsProps {
+  teams: Team[];
+  season: number;
+  competitionIds: CompetitionId[];
+  competitions: Competition[];
+}
+
+export const applyDivisionMovements = ({
+  teams,
+  season,
+  competitionIds,
+  competitions,
+}: ApplyDivisionMovementsProps): void => {
+  const divisionsByTeam = new Map<string, "A" | "B">();
+
+  competitionIds.forEach((competitionId) => {
+    const competition = competitions.find((item) => item.id === competitionId);
+    if (!competition) return;
+
+    const standings = getStandings({
+      teams,
+      competitionId,
+      season,
+    });
+
+    competition.output?.forEach((target) => {
+      const targetDivisionMatch = target.id.match(/_league_([AB])$/);
+      if (!targetDivisionMatch) return;
+
+      const targetDivision = targetDivisionMatch[1] as "A" | "B";
+      const movingTeams = target.isRelegation
+        ? standings.slice(-target.slots)
+        : standings.slice(0, target.slots);
+
+      movingTeams.forEach((team) => {
+        divisionsByTeam.set(team.id, targetDivision);
+      });
+    });
+  });
+
+  divisionsByTeam.forEach((division, teamId) => {
+    const team = teams.find((candidate) => candidate.id === teamId);
+    if (team) team.division = division;
+  });
 };
