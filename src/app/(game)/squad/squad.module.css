@@ -6,3 +6,14 @@
   align-items: center;
   gap: 0.5rem;
 }
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 8rem;
+  color: var(--dim-color);
+  text-align: center;
+}

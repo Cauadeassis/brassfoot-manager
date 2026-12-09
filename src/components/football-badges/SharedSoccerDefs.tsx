@@ -19,9 +19,9 @@ export const SharedSoccerDefs: React.FC = () => (
       <circle cx="100" cy="100" r="95" />
     </clipPath>
     <radialGradient id="soccer-ball-shading" cx="35%" cy="35%" r="65%">
-      <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="70%" stop-color="#f8fafc" />
-      <stop offset="100%" stop-color="#cbd5e1" />
+      <stop offset="0%" stopColor="#ffffff" />
+      <stop offset="70%" stopColor="#f8fafc" />
+      <stop offset="100%" stopColor="#cbd5e1" />
     </radialGradient>
   </defs>
 );

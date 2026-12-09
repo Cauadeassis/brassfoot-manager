@@ -2,8 +2,11 @@ import {
   advanceDay,
   advanceMonth,
   advanceYear,
+  getPlayerClub,
   getPlayerTeam,
 } from "../../gameEngine/player";
+import { Player } from "../../types/player";
+import { Team } from "../../types/team";
 
 describe("getPlayerTeam", () => {
   const mockTeam = { id: "team-1", name: "Brasil" } as any;
@@ -12,6 +15,58 @@ describe("getPlayerTeam", () => {
   it("Should return team", () => {
     const player = { currentTeamId: "team-1" } as any;
     expect(getPlayerTeam({ player, teamsMap })).toBe(mockTeam);
+  });
+
+  describe("getPlayerClub", () => {
+    const club = {
+      id: "club-1",
+      type: "club",
+      squad: { playerIds: ["player-1"] },
+    } as Team;
+    const nationalTeam = {
+      id: "national-1",
+      type: "national",
+      squad: { playerIds: ["player-1"] },
+    } as Team;
+
+    it("prefers the player's current club over a national team squad", () => {
+      const player = {
+        id: "player-1",
+        currentTeamId: "club-1",
+      } as Player;
+
+      expect(
+        getPlayerClub({
+          player,
+          teamsMap: { [club.id]: club, [nationalTeam.id]: nationalTeam },
+        }),
+      ).toBe(club);
+    });
+
+    it("finds the club roster when the current team points to a national team", () => {
+      const player = {
+        id: "player-1",
+        currentTeamId: "national-1",
+      } as Player;
+
+      expect(
+        getPlayerClub({
+          player,
+          teamsMap: { [club.id]: club, [nationalTeam.id]: nationalTeam },
+        }),
+      ).toBe(club);
+    });
+
+    it("returns null for a free agent without club membership", () => {
+      const player = {
+        id: "free-player",
+        currentTeamId: null,
+      } as Player;
+
+      expect(
+        getPlayerClub({ player, teamsMap: { [club.id]: club } }),
+      ).toBeNull();
+    });
   });
 
   it("Should return null if player does not have a team or the team is invalid", () => {

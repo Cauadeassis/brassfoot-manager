@@ -15,6 +15,12 @@ jest.mock("../../data/competitions", () => [
     rules: { format: "cup" },
   },
   {
+    id: "southAmerican_clubs_competition",
+    eligibility: { region: "southAmerican", teamType: "club" },
+    input: [{ id: "BR_league_A", slots: 1 }],
+    rules: { format: "mixed", groupSize: 4 },
+  },
+  {
     id: "worldCup",
     eligibility: { teamType: "national" },
     input: true,
@@ -134,6 +140,29 @@ describe("Season Generator (season.ts)", () => {
       expect(result.competitions[0].matches).toEqual(mockMatches);
       expect(buildMasterCalendar).toHaveBeenCalledTimes(1);
       expect(result.calendar).toEqual([{ date: "2026-01-01", matchId: "m1" }]);
+    });
+
+    it("Should generate an input competition with only qualified teams", () => {
+      (generateMatches as jest.Mock).mockReturnValue([[{ id: "mixed-match" }]]);
+      const teams = [
+        createMockTeam("T1", "BR", "club"),
+        createMockTeam("T2", "BR", "club"),
+      ];
+
+      const result = generateSeason({
+        teams,
+        season: 2026,
+        qualifiedTeamIds: {
+          southAmerican_clubs_competition: ["T2"],
+        },
+      });
+
+      const continentalCompetition = result.competitions.find(
+        ({ id }) => id === "southAmerican_clubs_competition",
+      );
+      expect(
+        continentalCompetition?.standings.map(({ teamId }) => teamId),
+      ).toEqual(["T2"]);
     });
 
     it("Should throw error if generateMatches throw error", () => {

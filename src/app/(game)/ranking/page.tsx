@@ -31,7 +31,11 @@ function RankingTeamRow({
     <tr className={styles.rankingTeamRow}>
       <td>{position}</td>
       <td>
-        <TeamBadge teamShield={team.shield} teamName={team.name} />
+        <TeamBadge
+          teamId={team.id}
+          teamShield={team.shield}
+          teamName={team.name}
+        />
       </td>
       <td className={styles.score}>{Math.round(team.rankingScore)}</td>
       <td>
@@ -45,7 +49,7 @@ export default function Ranking() {
   const t = useTranslations("ranking");
   const calendar = useGameStore((state) => state.calendar);
   const teams = Object.values(useGameStore((state) => state.teams));
-  const rankedTeams = useMemo(() => {
+  const rankedTeams = useMemo<RankingTeam[]>(() => {
     return [...teams]
       .sort((a, b) => b.rankingScore - a.rankingScore)
       .map((team) => ({
@@ -66,7 +70,7 @@ export default function Ranking() {
           }),
         ),
       }));
-  }, [teams, calendar]) as unknown as RankingTeam[];
+  }, [teams, calendar]);
   return (
     <section>
       <SectionHeader title={t("title")} meta={[` — ${t("bestTeams")}`]} />

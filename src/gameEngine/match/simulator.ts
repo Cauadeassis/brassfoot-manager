@@ -1,6 +1,11 @@
 import { GoalkeeperSkills, AttackerSkills } from "../../types/player";
 import { Player } from "../../types/player";
-import { MatchTeamsNumbers, ShotResultMap } from "../../types/match";
+import {
+  MatchTeams,
+  MatchTeamsNumbers,
+  ShotResultMap,
+} from "../../types/match";
+import { getGoalkeeper, getStarters } from "../team";
 
 export interface SimulateShotProps {
   shooterShootingAttribute: number;
@@ -65,6 +70,60 @@ export function simulateSetPieceShot({
     Math.max(0.1, (50 + shooting - reflexes) / 100),
   );
   return Math.random() < goalChance ? "goal" : "saved";
+}
+
+export function simulatePenaltyShootout({
+  homeTeam,
+  awayTeam,
+  playersMap,
+}: MatchTeams & { playersMap: Record<string, Player> }): MatchTeamsNumbers {
+  const homeShooters = getStarters({ team: homeTeam, playersMap }).filter(
+    (player) => !player.injury && player.position !== "GK",
+  );
+  const awayShooters = getStarters({ team: awayTeam, playersMap }).filter(
+    (player) => !player.injury && player.position !== "GK",
+  );
+  if (homeShooters.length === 0 || awayShooters.length === 0) {
+    throw new Error(
+      "A penalty shootout requires an available shooter per team.",
+    );
+  }
+
+  const homeGoalkeeper = getGoalkeeper({ team: homeTeam, playersMap });
+  const awayGoalkeeper = getGoalkeeper({ team: awayTeam, playersMap });
+  const score = { home: 0, away: 0 };
+
+  const takePenalty = (side: "home" | "away", attempt: number): void => {
+    const shooters = side === "home" ? homeShooters : awayShooters;
+    const goalkeeper = side === "home" ? awayGoalkeeper : homeGoalkeeper;
+    const shooter = shooters[attempt % shooters.length];
+    if (
+      simulateSetPieceShot({
+        shooter,
+        goalkeeper,
+        setPiece: "penalty",
+        distanceFromGoal: 11,
+      }) === "goal"
+    ) {
+      score[side] += 1;
+    }
+  };
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    takePenalty("home", attempt);
+    takePenalty("away", attempt);
+
+    const remainingAttempts = 4 - attempt;
+    if (score.home > score.away + remainingAttempts) return score;
+    if (score.away > score.home + remainingAttempts) return score;
+  }
+
+  for (let attempt = 0; score.home === score.away; attempt += 1) {
+    takePenalty("home", attempt + 5);
+    takePenalty("away", attempt + 5);
+  }
+
+  return score;
 }
 
 export function simulateShot({

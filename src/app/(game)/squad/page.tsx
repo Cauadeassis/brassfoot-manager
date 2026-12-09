@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useMemo } from "react";
 import useGameStore from "../../../stores/useGameStore";
 import SquadPlayerRow from "../../../components/rows/squadPlayer";
 import { Position } from "../../../types/player";
@@ -17,9 +17,9 @@ import SectionHeader from "../_components/sectionHeader";
 import useFiltersStore from "../../../stores/useFilterStore";
 import { getSquad } from "../../../gameEngine/team";
 import styles from "./squad.module.css";
-import { useIsMobile } from "../../../hooks";
 import { getLayoutMode } from "../dashboard/_components/matchList";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 
 const POSITION_ORDER = ["GOL", "ZAG", "LD", "LE", "VOL", "MEI", "ATA"];
 const POSITION_GROUPS: Record<PositionGroup, Position[]> = {
@@ -45,14 +45,18 @@ const LINEUP_MODES: LineupType[] = ["all", "starters", "reserves"];
 export default function Squad() {
   const t = useTranslations("squad");
   const tf = useTranslations("filters");
+  const tg = useTranslations("game");
   const userTeamId = useGameStore((state) => state.userTeamId);
-  if (!userTeamId) return;
-  const userTeam = useGameStore((state) => state.teams[userTeamId]);
+  const teams = useGameStore((state) => state.teams);
+  const userTeam = userTeamId ? teams[userTeamId] : undefined;
   const { searchQuery, playerSort, positionGroup, lineupStatus } =
     useFiltersStore((state) => state.squadPage);
   const setFilter = useFiltersStore((state) => state.setFilter);
   const playersMap = useGameStore((state) => state.players);
-  const squad = getSquad({ team: userTeam, playersMap }) || [];
+  const squad = useMemo(
+    () => (userTeam ? getSquad({ team: userTeam, playersMap }) : []),
+    [playersMap, userTeam],
+  );
   const startersId = useMemo(
     () => new Set(userTeam?.squad.starterIds || []),
     [userTeam?.squad.starterIds],
@@ -84,7 +88,26 @@ export default function Squad() {
     const nextIndex = (currentIndex + 1) % LINEUP_MODES.length;
     setFilter("squadPage", "lineupStatus", LINEUP_MODES[nextIndex]);
   };
-  if (!userTeam) return <p>{t("loading")}</p>;
+  const layoutMode = getLayoutMode({ cardWidth: 400 });
+
+  if (!userTeamId) {
+    return (
+      <p className={styles.emptyState} role="status">
+        {t("loading")}
+      </p>
+    );
+  }
+
+  if (!userTeam) {
+    return (
+      <div className={styles.emptyState} role="status">
+        <p>{t("noCareer")}</p>
+        <Link href="/" className="outline-button">
+          {t("backToHome")}
+        </Link>
+      </div>
+    );
+  }
   const positionGroupKey = {
     attackers: "attackers",
     goalkeepers: "goalkeepers",
@@ -106,10 +129,8 @@ export default function Squad() {
       positionGroup === "all" ? "" : tf(positionGroupKey[positionGroup]),
   });
 
-  const layoutMode = getLayoutMode({ cardWidth: 400 });
-
   return (
-    <section>
+    <section className={styles.squadPage}>
       <SectionHeader
         title={t("title")}
         meta={[
@@ -119,6 +140,11 @@ export default function Squad() {
           lineupStatus !== "all" ? ` — ${lineupLabel(lineupStatus)}` : null,
         ]}
       />
+      {userTeam.type === "national" && (
+        <Link href="/convocation" className="green-button">
+          {tg("convocation")}
+        </Link>
+      )}
 
       <FiltersContainer>
         <FormInput
@@ -158,11 +184,9 @@ export default function Squad() {
         </FormButton>
       </FiltersContainer>
       <h3>{additionalH3}</h3>
-      <ul className="elenco-lista">
+      <div className="elenco-lista" aria-live="polite">
         {filteredAndSortedSquad.length === 0 ? (
-          <p className="text-muted">
-            {t("noPlayers")}
-          </p>
+          <p className={`text-muted ${styles.emptyState}`}>{t("noPlayers")}</p>
         ) : (
           filteredAndSortedSquad.map((player) => (
             <SquadPlayerRow
@@ -171,12 +195,12 @@ export default function Squad() {
               isStarter={startersId.has(player.id)}
               shirtNumber={userTeam.squad.playerShirts[player.id]}
               uniformDesign={userTeam.uniformDesign}
-              showAction={true}
+              showAction={userTeam.type === "club"}
               layoutMode={layoutMode}
             />
           ))
         )}
-      </ul>
+      </div>
     </section>
   );
 }

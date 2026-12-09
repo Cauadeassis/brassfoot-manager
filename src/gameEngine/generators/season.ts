@@ -1,64 +1,25 @@
 import COMPETITIONS from "../../data/competitions";
 import { Team } from "../../types/team";
 import { GameState } from "../../types/state";
-import { CompetitionState } from "../../types/competition";
+import {
+  CompetitionId,
+  CompetitionState,
+  Frequency,
+} from "../../types/competition";
 import { generateMatches } from "./matches";
 import { buildMasterCalendar } from "./calendar";
 import { CompetitionSlot } from "./calendar";
-import NATIONALITIES_DATA from "../../data/nationalities";
-import { CompetitionEligibility } from "../../types/competition";
 import { Match } from "../../types/match";
 import { SeasonGenerationError } from "../../errors";
+import { isEligible } from "./eligibility";
 
-type Criteria = keyof CompetitionEligibility;
-type EligibilityValueMap = {
-  [K in Criteria]: Required<CompetitionEligibility>[K];
-};
-
-const ELIGIBILITY_RULES: {
-  [K in Criteria]: (team: Team, value: EligibilityValueMap[K]) => boolean;
-} = {
-  teamType: (team, value) => team.type === value,
-  nationality: (team, value) => team.nationality === value,
-  division: (team, value) => team.division === value,
-  region: (team, value) => {
-    const { nationality, name } = team;
-    const region = NATIONALITIES_DATA[nationality]?.region;
-    if (!region) {
-      throw SeasonGenerationError.invalidNationality({ nationality, name });
-    }
-
-    return region === value;
-  },
-};
-
-interface IsTeamEligibleProps {
-  team: Team;
-  eligibility: CompetitionEligibility;
-}
-
-export const isEligible = ({
-  team,
-  eligibility,
-}: IsTeamEligibleProps): boolean => {
-  const entries = Object.entries(eligibility) as {
-    [K in Criteria]: [K, EligibilityValueMap[K]];
-  }[Criteria][];
-  return entries.every(([key, value]) => {
-    const rule = ELIGIBILITY_RULES[key];
-    if (!rule) {
-      throw SeasonGenerationError.unknownEligibilityRule(key);
-    }
-
-    return (rule as any)(team, value);
-  });
-};
-
-const initialCompetitions = COMPETITIONS.filter((comp) => !comp.input);
+export { isEligible } from "./eligibility";
 
 interface GenerateSeasonProps {
   teams: Team[];
   season: number;
+  qualifiedTeamIds?: Partial<Record<CompetitionId, string[]>>;
+  teamPlayerIdsByTeam?: Record<string, string[]>;
 }
 
 interface GenerateSeasonResult {
@@ -66,18 +27,47 @@ interface GenerateSeasonResult {
   competitions: CompetitionState[];
 }
 
+const FREQUENCY_INTERVALS: Record<Frequency, number> = {
+  anual: 1,
+  bienal: 2,
+  quadrienal: 4,
+};
+
+const COMPETITION_CYCLE_START_YEAR = 2026;
+
+function isCompetitionScheduled(
+  frequency: Frequency | undefined,
+  year: number,
+) {
+  const interval = FREQUENCY_INTERVALS[frequency ?? "anual"];
+  return (year - COMPETITION_CYCLE_START_YEAR) % interval === 0;
+}
+
 const generateSeason = ({
   teams,
   season,
+  qualifiedTeamIds = {},
+  teamPlayerIdsByTeam,
 }: GenerateSeasonProps): GenerateSeasonResult => {
   if (!teams || teams.length === 0) {
     throw SeasonGenerationError.missingTeams();
   }
+  const scheduledPlayerIdsByTeam =
+    teamPlayerIdsByTeam ??
+    Object.fromEntries(
+      teams.map((team) => [team.id, team.squad?.starterIds ?? []]),
+    );
   const competitionsSlots: CompetitionSlot[] = [];
   const initialCompetitionsState: CompetitionState[] = [];
-  initialCompetitions.forEach((competition) => {
-    const eligibleTeams = teams.filter((team) =>
-      isEligible({ team, eligibility: competition.eligibility }),
+  COMPETITIONS.forEach((competition) => {
+    if (!isCompetitionScheduled(competition.frequency, season)) return;
+    const qualifiedIds = qualifiedTeamIds[competition.id];
+    if (competition.input && !qualifiedIds) return;
+    const qualifiedIdSet = new Set(qualifiedIds ?? []);
+    const eligibleTeams = teams.filter(
+      (team) =>
+        (!competition.input || qualifiedIdSet.has(team.id)) &&
+        isEligible({ team, eligibility: competition.eligibility }),
     );
     if (eligibleTeams.length === 0) return;
     let matches: Match[][] = [];
@@ -96,6 +86,13 @@ const generateSeason = ({
       });
     }
 
+    const groupByTeamId = new Map<string, string>();
+    matches.flat().forEach((match) => {
+      if (!match.groupId) return;
+      groupByTeamId.set(match.homeTeamId, match.groupId);
+      groupByTeamId.set(match.awayTeamId, match.groupId);
+    });
+
     competitionsSlots.push({
       competitionId: competition.id,
       matches,
@@ -105,6 +102,9 @@ const generateSeason = ({
       id: competition.id,
       standings: eligibleTeams.map((team) => ({
         teamId: team.id,
+        ...(groupByTeamId.has(team.id)
+          ? { groupId: groupByTeamId.get(team.id) }
+          : {}),
         points: 0,
         wins: 0,
         draws: 0,
@@ -120,6 +120,7 @@ const generateSeason = ({
   const calendar = buildMasterCalendar({
     season,
     competitions: competitionsSlots,
+    teamPlayerIdsByTeam: scheduledPlayerIdsByTeam,
   });
 
   return { calendar, competitions: initialCompetitionsState };

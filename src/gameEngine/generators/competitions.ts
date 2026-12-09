@@ -107,7 +107,7 @@ export function generateRegionalClubsCompetition({
   const { id, slotsByNationality, rules, eligibility } = draftCompetition;
   const input = Object.entries(slotsByNationality || {}).map(
     ([nationality, slots]) => ({
-      id: `${nationality}_league` as CompetitionId,
+      id: `${nationality}_league_A` as CompetitionId,
       slots: slots as number,
     }),
   );

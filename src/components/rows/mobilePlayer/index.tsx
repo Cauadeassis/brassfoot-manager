@@ -16,6 +16,7 @@ interface MobilePlayerCardProps {
     action: () => void;
     type: "buy" | "sell";
     label?: string;
+    disabled?: boolean;
   };
   customValue?: ReactNode;
 }
@@ -79,6 +80,7 @@ export default function MobilePlayerCard({
         <button
           onClick={actionButton.action}
           className={styles[actionButton.type]}
+          disabled={actionButton.disabled}
         >
           {actionButton.label ??
             (actionButton.type === "buy" ? t("buy") : t("sell"))}

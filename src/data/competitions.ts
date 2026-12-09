@@ -11,7 +11,7 @@ export const worldCupQualifier = {
   eligibility: { teamType: "national" },
   rules: nationalLeagueRules,
   input: [],
-  frequency: "quadrienal",
+  frequency: "anual",
   output: [{ id: "worldCup", slots: 32 }],
 } as Competition;
 export const worldCup = {
@@ -26,6 +26,7 @@ export const worldCup = {
     ...nationsCupRules,
     hasThirdPlaceMatch: true,
   },
+  frequency: "quadrienal",
   input: [{ id: "worldCupQualifiers", slots: 32 }],
   output: [],
 } as Competition;
@@ -56,7 +57,7 @@ export const european_cupQualifiers = {
   eligibility: { region: "european", teamType: "national" },
   rules: nationalLeagueRules,
   input: [],
-  frequency: "quadrienal",
+  frequency: "anual",
   output: [{ id: "european_cup", slots: 24 }],
 } as Competition;
 export const nationsLeague = {
@@ -72,6 +73,7 @@ export const nationsLeague = {
     hasGroupStage: true,
     groupStageGamesPerRound: 2,
     knockoutGamesPerRound: 1,
+    knockoutTieBreak: "penaltyShootout",
     hasThirdPlaceMatch: true,
     finalIsSingleGame: true,
   },

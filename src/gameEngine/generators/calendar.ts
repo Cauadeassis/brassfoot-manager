@@ -6,6 +6,7 @@ import { CompetitionFormat } from "../../types/competition";
 interface BuildMasterCalendarProps {
   season: number;
   competitions: CompetitionSlot[];
+  teamPlayerIdsByTeam?: Record<string, string[]>;
 }
 
 export interface CompetitionSlot {
@@ -17,6 +18,7 @@ export interface CompetitionSlot {
 export const buildMasterCalendar = ({
   season,
   competitions,
+  teamPlayerIdsByTeam = {},
 }: BuildMasterCalendarProps): CalendarDay[] => {
   if (!competitions || competitions.length === 0) {
     throw CalendarGenerationError.missingCompetitions();
@@ -82,6 +84,7 @@ export const buildMasterCalendar = ({
     const dateString = format(currentDate, "yyyy-MM-dd");
     const dailyMatches: Match[] = [];
     const compDailyCount: Record<string, number> = {};
+    const dailyPlayerIds = new Set<string>();
 
     if (currentDate.getDay() === 1 || activeMatchPool.length === 0) {
       pendingRounds.forEach((comp) => {
@@ -114,12 +117,25 @@ export const buildMasterCalendar = ({
 
       const compId = match.competitionId;
       const matchesTodayForComp = compDailyCount[compId] || 0;
+      const matchPlayerIds = [
+        ...(teamPlayerIdsByTeam[match.homeTeamId] ?? []),
+        ...(teamPlayerIdsByTeam[match.awayTeamId] ?? []),
+      ];
+      const hasPlayerConflict = matchPlayerIds.some((playerId) =>
+        dailyPlayerIds.has(playerId),
+      );
 
-      if (homeIsRested && awayIsRested && matchesTodayForComp < 3) {
+      if (
+        homeIsRested &&
+        awayIsRested &&
+        matchesTodayForComp < 3 &&
+        !hasPlayerConflict
+      ) {
         dailyMatches.push({ ...match, date: dateString });
         teamLastMatchDate[match.homeTeamId] = currentDate;
         teamLastMatchDate[match.awayTeamId] = currentDate;
         compDailyCount[compId] = matchesTodayForComp + 1;
+        matchPlayerIds.forEach((playerId) => dailyPlayerIds.add(playerId));
       } else {
         remainingPool.push(match);
       }

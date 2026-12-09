@@ -2,17 +2,20 @@ import Dexie, { Table } from "dexie";
 import { GameState } from "../types/state";
 import { Modality } from "../types/team";
 
-export type ManualSaveSlot =
-  "manual-1" | "manual-2" | "manual-3" | "manual-4" | "manual-5";
-export type SaveSlotId = "autosave" | ManualSaveSlot;
+export const AUTOSAVE_SLOT_ID = "manual-1" as const;
+export type ManualSaveSlot = "manual-2" | "manual-3" | "manual-4" | "manual-5";
+export type SaveSlotId = typeof AUTOSAVE_SLOT_ID | ManualSaveSlot;
 export type SaveKind = "autosave" | "manual";
 
 export const MANUAL_SAVE_SLOTS: readonly ManualSaveSlot[] = [
-  "manual-1",
   "manual-2",
   "manual-3",
   "manual-4",
   "manual-5",
+];
+export const SAVE_SLOT_IDS: readonly SaveSlotId[] = [
+  AUTOSAVE_SLOT_ID,
+  ...MANUAL_SAVE_SLOTS,
 ];
 
 export interface GameSaveRecord {
@@ -43,6 +46,27 @@ class GameSaveDatabase extends Dexie {
       saves: "slotId, kind, updatedAt",
       metadata: "key",
     });
+    this.version(2)
+      .stores({
+        saves: "slotId, kind, updatedAt",
+        metadata: "key",
+      })
+      .upgrade(async (transaction) => {
+        const saves = transaction.table("saves");
+        const oldAutosave = await saves.get("autosave");
+        const firstSlot = await saves.get(AUTOSAVE_SLOT_ID);
+
+        if (oldAutosave) {
+          await saves.put({
+            ...oldAutosave,
+            slotId: AUTOSAVE_SLOT_ID,
+            kind: "autosave",
+          });
+          await saves.delete("autosave");
+        } else if (firstSlot && firstSlot.kind !== "autosave") {
+          await saves.put({ ...firstSlot, kind: "autosave" });
+        }
+      });
   }
 }
 
@@ -71,6 +95,7 @@ function isGameState(value: unknown): value is GameState {
 function createSaveRecord(
   slotId: SaveSlotId,
   gameState: GameState,
+  kind: SaveKind,
   existing?: GameSaveRecord,
   name?: string,
 ): GameSaveRecord {
@@ -81,7 +106,7 @@ function createSaveRecord(
 
   return {
     slotId,
-    kind: slotId === "autosave" ? "autosave" : "manual",
+    kind,
     name: name?.trim() || existing?.name || `${teamName} — ${gameState.season}`,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
@@ -143,9 +168,11 @@ export async function migrateLegacySave(): Promise<void> {
       database.saves,
       database.metadata,
       async () => {
-        const autosave = await database.saves.get("autosave");
+        const autosave = await database.saves.get(AUTOSAVE_SLOT_ID);
         if (!autosave) {
-          await database.saves.put(createSaveRecord("autosave", legacyState));
+          await database.saves.put(
+            createSaveRecord(AUTOSAVE_SLOT_ID, legacyState, "autosave"),
+          );
         }
         await database.metadata.put({
           key: LEGACY_MIGRATION_KEY,
@@ -179,13 +206,15 @@ export async function getSave(
 
 export async function getMostRecentSave(): Promise<GameSaveRecord | undefined> {
   const saves = await listSaves();
-  return saves.find((save) => save.slotId === "autosave") ?? saves[0];
+  return saves.find((save) => save.slotId === AUTOSAVE_SLOT_ID) ?? saves[0];
 }
 
 export async function saveAutosave(gameState: GameState): Promise<void> {
   await migrateLegacySave();
-  const existing = await database.saves.get("autosave");
-  await database.saves.put(createSaveRecord("autosave", gameState, existing));
+  const existing = await database.saves.get(AUTOSAVE_SLOT_ID);
+  await database.saves.put(
+    createSaveRecord(AUTOSAVE_SLOT_ID, gameState, "autosave", existing),
+  );
 }
 
 export async function saveManual(
@@ -199,7 +228,9 @@ export async function saveManual(
 
   await migrateLegacySave();
   const existing = await database.saves.get(slotId);
-  await database.saves.put(createSaveRecord(slotId, gameState, existing, name));
+  await database.saves.put(
+    createSaveRecord(slotId, gameState, "manual", existing, name),
+  );
 }
 
 export async function deleteManualSave(slotId: ManualSaveSlot): Promise<void> {

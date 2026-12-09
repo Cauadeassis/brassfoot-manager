@@ -1,9 +1,12 @@
 import {
   simulateShot,
   simulateCorner,
+  simulatePenaltyShootout,
   calculatePossession,
   calculateTotalShots,
 } from "../../gameEngine/match/simulator";
+import { Player } from "../../types/player";
+import { Team } from "../../types/team";
 const createMockPlayer = (skills: any): any => ({
   currentSkills: skills,
 });
@@ -105,6 +108,50 @@ describe("Match Simulator Engine (simulator.ts)", () => {
       });
 
       expect(result).toBe("corner");
+    });
+
+    it("resolves a shootout without changing the regulation score", () => {
+      const makePlayer = (id: string, position: "GK" | "CA"): Player =>
+        ({
+          id,
+          position,
+          currentSkills: {
+            shooting: 80,
+            reflexes: 60,
+          },
+        }) as unknown as Player;
+      const homeTeam = {
+        id: "home",
+        name: "Home",
+        squad: {
+          starterIds: ["home-gk", "home-shooter"],
+          playerIds: ["home-gk", "home-shooter"],
+        },
+      } as unknown as Team;
+      const awayTeam = {
+        id: "away",
+        name: "Away",
+        squad: {
+          starterIds: ["away-gk", "away-shooter"],
+          playerIds: ["away-gk", "away-shooter"],
+        },
+      } as unknown as Team;
+      const playersMap = {
+        "home-gk": makePlayer("home-gk", "GK"),
+        "home-shooter": makePlayer("home-shooter", "CA"),
+        "away-gk": makePlayer("away-gk", "GK"),
+        "away-shooter": makePlayer("away-shooter", "CA"),
+      };
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        mathRandomSpy
+          .mockReturnValueOnce(0.1)
+          .mockReturnValueOnce(0.1)
+          .mockReturnValueOnce(0.95);
+      }
+
+      expect(
+        simulatePenaltyShootout({ homeTeam, awayTeam, playersMap }),
+      ).toEqual({ home: 3, away: 0 });
     });
   });
 

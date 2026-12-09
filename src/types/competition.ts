@@ -37,15 +37,18 @@ export type Trophies = Partial<Record<CompetitionId, number[]>>;
 
 export interface Standing extends TeamStatistics {
   teamId: string;
+  groupId?: string;
 }
 
 export interface CompetitionRules {
   format: CompetitionFormat;
   hasGroupStage: boolean;
   groupSize?: number;
+  knockoutTeams?: number;
   leagueGamesPerOpponent?: 1 | 2;
   groupStageGamesPerRound?: 1 | 2;
   knockoutGamesPerRound?: 1 | 2;
+  knockoutTieBreak?: "penaltyShootout";
   hasThirdPlaceMatch: boolean;
   finalIsSingleGame: boolean;
 }

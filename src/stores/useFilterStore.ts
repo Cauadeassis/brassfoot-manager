@@ -30,11 +30,20 @@ export interface Filters {
 }
 
 export type CompetitionScope = "national" | "continental" | "world";
-export type CompetitionType = "legue" | "cup" | "supercup";
+export type CompetitionType = "league" | "cup" | "supercup";
 
 interface GlobalFilters extends Pick<Filters, "generalCompetitionId"> {}
 
-interface CalendarFilters extends Pick<Filters, "month" | "teamId"> {}
+interface CalendarFilters extends Pick<Filters, "month"> {
+  teamSearchQuery: string;
+}
+interface ConvocationFilters extends Pick<
+  Filters,
+  "searchQuery" | "position" | "teamId"
+> {
+  sortKey: "overall" | "age";
+  sortDirection: "asc" | "desc";
+}
 interface SquadFilters extends Pick<
   Filters,
   "searchQuery" | "positionGroup" | "lineupStatus" | "playerSort"
@@ -79,6 +88,7 @@ export interface FiltersState {
   topScorersPage: TopScorersFilters;
   startGamePage: StartGameFilters;
   calendarPage: CalendarFilters;
+  convocationPage: ConvocationFilters;
 }
 
 const initialFiltersState: FiltersState = {
@@ -88,7 +98,14 @@ const initialFiltersState: FiltersState = {
     competitionScope: "all",
     competitionType: "all",
   },
-  calendarPage: { teamId: "all", month: "all" },
+  calendarPage: { month: "all", teamSearchQuery: "" },
+  convocationPage: {
+    searchQuery: "",
+    position: "all",
+    teamId: "all",
+    sortKey: "overall",
+    sortDirection: "desc",
+  },
   squadPage: {
     searchQuery: "",
     positionGroup: "all",

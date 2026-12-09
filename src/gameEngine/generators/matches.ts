@@ -11,13 +11,18 @@ import { CalendarGenerationError } from "../../errors";
 interface CreateMatchProps extends Pick<
   Match,
   "homeTeamId" | "awayTeamId" | "competitionId" | "round"
-> {}
+> {
+  stage?: Match["stage"];
+  groupId?: string;
+}
 
 interface GenerateRoundRobinProps {
   teamIds: string[];
   competitionId: CompetitionId;
   doubleLegged: boolean;
   roundLabelPrefix?: string;
+  stage?: Match["stage"];
+  groupId?: string;
 }
 
 interface ChunkTeamsIntoGroupsProps {
@@ -36,12 +41,16 @@ const createMatch = ({
   awayTeamId,
   competitionId,
   round,
+  stage,
+  groupId,
 }: CreateMatchProps): Omit<Match, "date"> => ({
   id: crypto.randomUUID(),
   competitionId,
   homeTeamId,
   awayTeamId,
   round,
+  ...(stage ? { stage } : {}),
+  ...(groupId ? { groupId } : {}),
   simulated: false,
   accelerated: false,
   goals: { home: 0, away: 0 },
@@ -55,10 +64,11 @@ const chunkTeamsIntoGroups = ({
     throw CalendarGenerationError.missingTeams();
   }
   const shuffledTeams = shuffleArray(teams);
-  const groups: Team[][] = [];
-  for (let index = 0; index < shuffledTeams.length; index += groupSize) {
-    groups.push(shuffledTeams.slice(index, index + groupSize));
-  }
+  const groupCount = Math.ceil(shuffledTeams.length / groupSize);
+  const groups: Team[][] = Array.from({ length: groupCount }, () => []);
+  shuffledTeams.forEach((team, index) => {
+    groups[index % groupCount].push(team);
+  });
   return groups;
 };
 
@@ -66,6 +76,8 @@ const generateRoundRobinMatches = ({
   teamIds,
   competitionId,
   doubleLegged,
+  stage,
+  groupId,
   roundLabelPrefix = "Rodada",
 }: GenerateRoundRobinProps): Match[][] => {
   if (!teamIds || teamIds.length === 0) {
@@ -97,6 +109,8 @@ const generateRoundRobinMatches = ({
             awayTeamId,
             competitionId,
             round: roundIndex + 1,
+            stage,
+            groupId,
           }),
         );
       }
@@ -118,6 +132,8 @@ const generateRoundRobinMatches = ({
             awayTeamId: match.homeTeamId,
             competitionId,
             round: returnRoundIndex + 1,
+            stage,
+            groupId,
           }),
       );
     }
@@ -215,6 +231,8 @@ export const generateMixedMatches = ({
       teamIds: groupTeamIds,
       competitionId,
       doubleLegged: isGroupStageDoubleLegged, // Variável dinâmica
+      stage: "group",
+      groupId: String.fromCharCode(65 + index),
       roundLabelPrefix: `Grupo ${String.fromCharCode(65 + index)} - Rodada`,
     });
     groupMatches.forEach((matches, roundIndex) => {

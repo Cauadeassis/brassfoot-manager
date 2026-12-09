@@ -1,8 +1,10 @@
 import type { GameState } from "../types/state";
 import {
   accrueDailyPayroll,
+  getMonthlyPayroll,
   settleMonthlyPayroll,
 } from "../gameEngine/payroll";
+import { Team } from "../types/team";
 
 const createState = (): GameState =>
   ({
@@ -25,6 +27,32 @@ const createState = (): GameState =>
   }) as unknown as GameState;
 
 describe("monthly payroll", () => {
+  it("calculates the active monthly payroll for a club's registered squad", () => {
+    const state = createState();
+    const team = {
+      ...state.teams.club,
+      type: "club",
+      squad: { playerIds: ["player"] },
+    } as Team;
+
+    expect(
+      getMonthlyPayroll({
+        team,
+        players: state.players,
+        currentDate: "2026-01-15",
+      }),
+    ).toBe(31_000);
+
+    state.players.player.contract!.endDate = "2026-01-14";
+    expect(
+      getMonthlyPayroll({
+        team,
+        players: state.players,
+        currentDate: "2026-01-15",
+      }),
+    ).toBe(0);
+  });
+
   it("charges a full monthly salary for a full January contract", () => {
     const state = createState();
 

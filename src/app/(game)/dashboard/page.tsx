@@ -45,7 +45,13 @@ export default function Dashboard() {
       openMatchModal(getNextMatch());
     } catch (error) {
       if (error instanceof MatchSimulationError) {
-        toast({ message: t("simulateError"), type: "error" });
+        const message =
+          error.code === "insufficientPlayers"
+            ? t("insufficientPlayers")
+            : error.code === "missingGoalkeeper"
+              ? t("matchGoalkeeperRequired")
+              : t("simulateError");
+        toast({ message, type: "error" });
       } else {
         console.error("Unexpected internal error:", error);
         toast({

@@ -3,28 +3,34 @@
 import useGameStore from "../../../stores/useGameStore";
 import MatchRow, { getRoundLabel } from "../../../components/rows/match";
 import { useMemo } from "react";
-import { FiltersContainer, FormSelect } from "../../../filters/components";
+import {
+  FiltersContainer,
+  FormInput,
+  FormSelect,
+} from "../../../filters/components";
 
-import COMPETITIONS from "../../../data/competitions";
-import { getTeamsOptions, monthsOptions } from "../../../filters/selectOptions";
+import { monthsOptions } from "../../../filters/selectOptions";
 import SectionHeader from "../_components/sectionHeader";
 import useFiltersStore from "../../../stores/useFilterStore";
-import { isEligible } from "../../../gameEngine/generators/season";
 import { getCompetition } from "../../../utils";
 import { getCompetitionName } from "../../../filters/labels";
 import styles from "./matches.module.css";
 import { getLayoutMode } from "../dashboard/_components/matchList";
 import { useLocale, useTranslations } from "next-intl";
+import Link from "next/link";
 
 export default function Calendar() {
   const locale = useLocale();
   const t = useTranslations("matchesPage");
+  const tcommon = useTranslations("common");
   const tm = useTranslations("matchRow");
   const calendar = useGameStore((state) => state.calendar);
   const teamsDict = useGameStore((state) => state.teams);
   const userTeamId = useGameStore((state) => state.userTeamId);
   const activeCompetitions = useGameStore((state) => state.competitions);
-  const { month, teamId } = useFiltersStore((state) => state.calendarPage);
+  const { month, teamSearchQuery } = useFiltersStore(
+    (state) => state.calendarPage,
+  );
   const { generalCompetitionId: competitionId } = useFiltersStore(
     (state) => state.globalFilters,
   );
@@ -37,33 +43,15 @@ export default function Calendar() {
       const matchMonth = parseInt(match.date.split("-")[1], 10) - 1;
       const isMonthMatch = month === "all" || matchMonth === month;
       const isCompetitionMatch = match.competitionId === competitionId;
+      const query = teamSearchQuery.trim().toLocaleLowerCase();
       const isTeamMatch =
-        teamId === "all" ||
-        match.homeTeamId === teamId ||
-        match.awayTeamId === teamId;
+        !query ||
+        [teamsDict[match.homeTeamId]?.name, teamsDict[match.awayTeamId]?.name]
+          .filter((name): name is string => Boolean(name))
+          .some((name) => name.toLocaleLowerCase().includes(query));
       return isMonthMatch && isCompetitionMatch && isTeamMatch;
     });
-  }, [allMatches, month, competitionId, teamId]);
-  const simplifiedTeams = useMemo(() => {
-    let eligibleTeams = Object.values(teamsDict);
-    if (competitionId !== null) {
-      const competition = COMPETITIONS.find((c) => c.id === competitionId);
-      if (competition) {
-        eligibleTeams = eligibleTeams.filter((team) =>
-          isEligible({ team, eligibility: competition.eligibility }),
-        );
-      }
-    }
-
-    return eligibleTeams
-      .map((team) => ({ id: team.id, name: team.name }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [teamsDict, competitionId]);
-  if (!userTeamId) return null;
-  if (!calendar || calendar.length === 0) {
-    return <p>{t("loading")}</p>;
-  }
-
+  }, [allMatches, competitionId, month, teamSearchQuery, teamsDict]);
   const competitionName = useMemo(() => {
     if (!competitionId) return t("noCompetition");
     try {
@@ -74,17 +62,42 @@ export default function Calendar() {
       });
     } catch (error) {
       console.error(error);
+      return t("noCompetition");
     }
   }, [competitionId, locale, t]);
 
   const layoutMode = getLayoutMode({ compactWidth: 850 });
-  console.log(layoutMode);
+
+  if (!userTeamId) {
+    return (
+      <p className={styles.emptyState} role="status">
+        {t("loading")}
+      </p>
+    );
+  }
+  if (!teamsDict[userTeamId]) {
+    return (
+      <div className={styles.emptyState} role="status">
+        <p>{t("noCareer")}</p>
+        <Link href="/" className="outline-button">
+          {t("backToHome")}
+        </Link>
+      </div>
+    );
+  }
   if (!competitionId)
     return (
-      <div>
+      <div className={styles.emptyState} role="status">
         <p>{t("selectCompetition")}</p>
       </div>
     );
+  if (!calendar || calendar.length === 0) {
+    return (
+      <p className={styles.emptyState} role="status">
+        {t("noCalendar")}
+      </p>
+    );
+  }
 
   return (
     <section>
@@ -92,7 +105,7 @@ export default function Calendar() {
         title={t("title")}
         meta={[
           ` — ${competitionName}`,
-          teamId !== "all" ? ` — ${teamsDict[teamId]?.name}` : null,
+          teamSearchQuery.trim() ? ` — ${teamSearchQuery.trim()}` : null,
         ].filter(Boolean)}
       />
 
@@ -110,12 +123,12 @@ export default function Calendar() {
           }}
         />
 
-        <FormSelect
-          value={teamId}
-          options={getTeamsOptions({ teams: simplifiedTeams, userTeamId })}
-          onChange={(event) => {
-            setFilter("calendarPage", "teamId", event.target.value);
-          }}
+        <FormInput
+          placeholder={tcommon("searchTeam")}
+          value={teamSearchQuery}
+          onChange={(event) =>
+            setFilter("calendarPage", "teamSearchQuery", event.target.value)
+          }
         />
       </FiltersContainer>
 
@@ -125,6 +138,7 @@ export default function Calendar() {
         ) : (
           filteredMatches.map((match) => {
             const matchCompetition = getCompetition(match.competitionId);
+            if (!matchCompetition) return null;
             const matchCompetitionState = activeCompetitions?.find(
               (c) => c.id === match.competitionId,
             );
@@ -133,7 +147,7 @@ export default function Calendar() {
 
             const label = getRoundLabel({
               match,
-              rules: matchCompetition!.rules,
+              rules: matchCompetition.rules,
               matchesInThisRoundCount,
               translations: {
                 round: (round) => tm("round", { round }),

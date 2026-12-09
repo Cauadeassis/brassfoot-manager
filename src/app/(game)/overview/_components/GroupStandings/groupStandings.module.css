@@ -1,0 +1,17 @@
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+  gap: 20px;
+}
+
+.group {
+  overflow-x: auto;
+}
+
+.group h3 {
+  margin: 0 0 8px;
+}
+
+.group table {
+  width: 100%;
+}

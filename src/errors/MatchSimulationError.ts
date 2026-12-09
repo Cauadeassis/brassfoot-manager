@@ -1,5 +1,8 @@
 export class MatchSimulationError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly code?: "insufficientPlayers" | "missingGoalkeeper",
+  ) {
     super(message);
     this.name = "MatchSimulationError";
     Object.setPrototypeOf(this, new.target.prototype);
@@ -16,6 +19,20 @@ export class MatchSimulationError extends Error {
   static dateMismatch(matchDate: string, currentDate: string) {
     return new MatchSimulationError(
       `Dates mismatch. Match date (${matchDate}) does not match the current date (${currentDate}).`,
+    );
+  }
+
+  static insufficientPlayers() {
+    return new MatchSimulationError(
+      "At least seven available players are required to start a match.",
+      "insufficientPlayers",
+    );
+  }
+
+  static missingGoalkeeper() {
+    return new MatchSimulationError(
+      "A starting goalkeeper is required to start a match.",
+      "missingGoalkeeper",
     );
   }
 }

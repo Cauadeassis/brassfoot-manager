@@ -25,17 +25,21 @@ function TopScorerRow({
   const openPlayerModal = useUIStore((state) => state.openPlayerModal);
   const stats = scorerPlayer.activeStats;
   const isAttacker = stats.role === "attacker";
+  const teamContent = scorerPlayer.displayTeamId ? (
+    <TeamBadge
+      teamId={scorerPlayer.displayTeamId}
+      teamShield={scorerPlayer.teamShield}
+      teamName={scorerPlayer.teamName}
+      isMobile={layoutMode !== "desktop"}
+    />
+  ) : (
+    <span>{scorerPlayer.teamName}</span>
+  );
   if (layoutMode === "card") {
     return (
       <MobilePlayerCard
         player={scorerPlayer}
-        topRightContent={
-          <TeamBadge
-            teamShield={scorerPlayer.teamShield}
-            teamName={scorerPlayer.teamName}
-            isMobile={true}
-          />
-        }
+        topRightContent={teamContent}
         customValue={
           <div className={styles.mobileStatsGroup}>
             {isAttacker ? (
@@ -86,13 +90,7 @@ function TopScorerRow({
           {scorerPlayer.name}
         </button>
       </td>
-      <td>
-        <TeamBadge
-          teamShield={scorerPlayer.teamShield}
-          teamName={scorerPlayer.teamName}
-          isMobile={layoutMode === "desktop" ? false : true}
-        />
-      </td>
+      <td>{teamContent}</td>
       <td>
         <PositionBadge
           position={scorerPlayer.position}

@@ -38,10 +38,10 @@ interface SettingsModal {
   closeSettingsModal: () => void;
 }
 
-interface ScoutModal {
-  activeScoutTeamId: string | null;
-  openScoutModal: (teamId: string) => void;
-  closeScoutModal: () => void;
+interface TeamModal {
+  activeTeamId: string | null;
+  openTeamModal: (teamId: string) => void;
+  closeTeamModal: () => void;
 }
 
 interface PlayerModal {
@@ -56,7 +56,7 @@ interface UIState
     CardModal,
     MenuModal,
     SettingsModal,
-    ScoutModal,
+    TeamModal,
     PlayerModal {
   closeAllModals: () => void;
 }
@@ -67,7 +67,7 @@ const initialState = {
   cardModalData: null,
   isMenuModalOpen: false,
   isSettingsModalOpen: false,
-  activeScoutTeamId: null,
+  activeTeamId: null,
   activePlayerId: null,
 };
 
@@ -81,8 +81,8 @@ const useUIStore = create<UIState>((set) => ({
   closeMenuModal: () => set({ isMenuModalOpen: false }),
   openSettingsModal: () => set({ isSettingsModalOpen: true }),
   closeSettingsModal: () => set({ isSettingsModalOpen: false }),
-  openScoutModal: (teamId) => set({ activeScoutTeamId: teamId }),
-  closeScoutModal: () => set({ activeScoutTeamId: null }),
+  openTeamModal: (teamId) => set({ activeTeamId: teamId }),
+  closeTeamModal: () => set({ activeTeamId: null }),
   openPlayerModal: (playerId) => set({ activePlayerId: playerId }),
   closePlayerModal: () => set({ activePlayerId: null }),
   closeAllModals: () => set(initialState),

@@ -7,21 +7,21 @@ import { useLocale, useTranslations } from "next-intl";
 import {
   getMostRecentSave,
   listSaves,
-  MANUAL_SAVE_SLOTS,
+  AUTOSAVE_SLOT_ID,
+  SAVE_SLOT_IDS,
   type GameSaveRecord,
   type ManualSaveSlot,
   type SaveSlotId,
 } from "../../stores/saveRepository";
 import useGameStore from "../../stores/useGameStore";
 import { toast } from "../../stores/useToastStore";
+import { grantGameSession } from "../../gameSession";
 import styles from "./saves.module.css";
 
 function formatGameDate(date: string, locale: string): string {
   const [year, month, day] = date.split("-").map(Number);
   if (!year || !month || !day) return date;
-  return new Intl.DateTimeFormat(locale).format(
-    new Date(year, month - 1, day),
-  );
+  return new Intl.DateTimeFormat(locale).format(new Date(year, month - 1, day));
 }
 
 function formatSaveDate(date: string, locale: string): string {
@@ -88,9 +88,7 @@ export default function SavesPage() {
     const existingSave = savesBySlot.get(slotId);
     if (
       existingSave &&
-      !window.confirm(
-        t("overwriteConfirm", { name: existingSave.name }),
-      )
+      !window.confirm(t("overwriteConfirm", { name: existingSave.name }))
     ) {
       return;
     }
@@ -120,6 +118,7 @@ export default function SavesPage() {
         await refreshSaves();
         return;
       }
+      grantGameSession();
       router.push("/dashboard");
     } catch (error) {
       console.error(t("loadError"), error);
@@ -130,11 +129,7 @@ export default function SavesPage() {
   };
 
   const deleteSave = async (slotId: ManualSaveSlot, name: string) => {
-    if (
-      !window.confirm(
-        t("deleteConfirm", { name }),
-      )
-    ) {
+    if (!window.confirm(t("deleteConfirm", { name }))) {
       return;
     }
 
@@ -172,21 +167,31 @@ export default function SavesPage() {
     </dl>
   );
 
-  const renderManualSlot = (slotId: ManualSaveSlot, index: number) => {
+  const renderSaveSlot = (slotId: SaveSlotId, index: number) => {
     const save = savesBySlot.get(slotId);
     const isBusy = busySlot === slotId;
+    const isAutosaveSlot = slotId === AUTOSAVE_SLOT_ID;
 
     return (
-      <article className={styles.saveCard} key={slotId}>
+      <article
+        className={`${styles.saveCard} ${isAutosaveSlot ? styles.autosaveCard : ""}`.trim()}
+        key={slotId}
+      >
         <header className={styles.cardHeader}>
           <div>
             <p className={styles.eyebrow}>
-              {tc("manualSlot", { number: index + 1 })}
+              {isAutosaveSlot
+                ? t("autoSaveLabel")
+                : tc("manualSlot", { number: index + 1 })}
             </p>
             <h2>{save?.name ?? t("emptySlot")}</h2>
           </div>
           <span className={save ? styles.occupied : styles.empty}>
-            {save ? tc("saved") : tc("empty")}
+            {save
+              ? isAutosaveSlot
+                ? t("autoSave")
+                : tc("saved")
+              : tc("empty")}
           </span>
         </header>
 
@@ -194,7 +199,9 @@ export default function SavesPage() {
           renderSaveDetails(save)
         ) : (
           <p className={styles.emptyMessage}>
-            {t("emptySlotDescription")}
+            {isAutosaveSlot
+              ? t("autoSaveDescription")
+              : t("emptySlotDescription")}
           </p>
         )}
 
@@ -209,19 +216,17 @@ export default function SavesPage() {
               {isBusy ? tc("loading") : tc("load")}
             </button>
           )}
-          <button
-            type="button"
-            className={save ? "outline-button" : "green-button"}
-            disabled={busySlot !== null || !activeTeam}
-            onClick={() => void saveManualSlot(slotId)}
-          >
-            {isBusy
-              ? tc("loading")
-              : save
-                ? tc("overwrite")
-                : tc("saveHere")}
-          </button>
-          {save && (
+          {!isAutosaveSlot && (
+            <button
+              type="button"
+              className={save ? "outline-button" : "green-button"}
+              disabled={busySlot !== null || !activeTeam}
+              onClick={() => void saveManualSlot(slotId)}
+            >
+              {isBusy ? tc("loading") : save ? tc("overwrite") : tc("saveHere")}
+            </button>
+          )}
+          {!isAutosaveSlot && save && (
             <button
               type="button"
               className="outline-button"
@@ -236,8 +241,6 @@ export default function SavesPage() {
     );
   };
 
-  const autosave = savesBySlot.get("autosave");
-
   return (
     <main className={styles.page}>
       <header className={styles.pageHeader}>
@@ -250,9 +253,7 @@ export default function SavesPage() {
         </Link>
       </header>
 
-      <p className={styles.description}>
-        {t("description")}
-      </p>
+      <p className={styles.description}>{t("description")}</p>
 
       {isLoading ? (
         <p className={styles.feedback} role="status">
@@ -271,56 +272,15 @@ export default function SavesPage() {
         </div>
       ) : (
         <>
-          <section
-            className={styles.autosaveSection}
-            aria-labelledby="autosave"
-          >
-            <h2 id="autosave" className={styles.sectionTitle}>
-              {t("autoSave")}
-            </h2>
-            <article className={`${styles.saveCard} ${styles.autosaveCard}`}>
-              <header className={styles.cardHeader}>
-                <div>
-                  <p className={styles.eyebrow}>{t("autoSaveLabel")}</p>
-                  <h3>{autosave?.name ?? t("noAutoSave")}</h3>
-                </div>
-                <span className={autosave ? styles.occupied : styles.empty}>
-                  {autosave ? t("autoSave") : tc("empty")}
-                </span>
-              </header>
-              {autosave ? (
-                renderSaveDetails(autosave)
-              ) : (
-                <p className={styles.emptyMessage}>
-                  {t("autoSaveDescription")}
-                </p>
-              )}
-              {autosave && (
-                <div className={styles.cardActions}>
-                  <button
-                    type="button"
-                    className="green-button"
-                    disabled={busySlot !== null}
-                    onClick={() => void loadSave("autosave")}
-                  >
-                    {busySlot === "autosave" ? tc("loading") : tc("load")}
-                  </button>
-                </div>
-              )}
-            </article>
-          </section>
-
-          <section aria-labelledby="manual-saves">
-            <h2 id="manual-saves" className={styles.sectionTitle}>
+          <section aria-labelledby="save-slots">
+            <h2 id="save-slots" className={styles.sectionTitle}>
               {t("savedSlots")}
             </h2>
             {!activeTeam && (
-              <p className={styles.feedback}>
-                {t("loadCareerToSave")}
-              </p>
+              <p className={styles.feedback}>{t("loadCareerToSave")}</p>
             )}
             <div className={styles.saveGrid}>
-              {MANUAL_SAVE_SLOTS.map(renderManualSlot)}
+              {SAVE_SLOT_IDS.map(renderSaveSlot)}
             </div>
           </section>
         </>

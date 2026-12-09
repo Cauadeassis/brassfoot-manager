@@ -1,179 +1,16 @@
 import COMPETITIONS from "../data/competitions";
-import { CompetitionId, CompetitionState } from "../types/competition";
+import { CompetitionId } from "../types/competition";
 import { GameState } from "../types/state";
-import { Player, PlayerTournamentStatistics } from "../types/player";
-import { HistoryKey, Team } from "../types/team";
+import { Team } from "../types/team";
 import generateSeason from "./generators/season";
 import { getStandings } from "./managers/standings";
-
-type CompletedMatch = CompetitionState["matches"][number][number];
+import { getNextSeasonQualifiedTeamIds } from "./qualifications";
+import { finalizeCompetitions } from "./season/finalization";
 
 export function isSeasonComplete(state: GameState): boolean {
   const matches = state.calendar.flatMap((day) => day.matches);
 
   return matches.length > 0 && matches.every((match) => match.simulated);
-}
-
-function getCompetitionMatches(
-  competition: CompetitionState,
-): CompletedMatch[] {
-  return competition.matches.flatMap((round) => round);
-}
-
-function getOrderedStandings(competition: CompetitionState) {
-  return [...competition.standings].sort((first, second) => {
-    if (second.points !== first.points) return second.points - first.points;
-    const firstGoalDifference = first.goalsFor - first.goalsAgainst;
-    const secondGoalDifference = second.goalsFor - second.goalsAgainst;
-    if (secondGoalDifference !== firstGoalDifference) {
-      return secondGoalDifference - firstGoalDifference;
-    }
-    if (second.goalsFor !== first.goalsFor) {
-      return second.goalsFor - first.goalsFor;
-    }
-    return second.wins - first.wins;
-  });
-}
-
-function addTrophy(
-  owner: { trophies: Team["trophies"] },
-  competitionId: CompetitionId,
-  season: number,
-): void {
-  owner.trophies ??= {};
-  const years = owner.trophies[competitionId] ?? [];
-  if (!years.includes(season)) {
-    owner.trophies[competitionId] = [...years, season];
-  }
-}
-
-function getCupChampion(matches: CompletedMatch[]): string | undefined {
-  if (matches.length === 0 || matches.some((match) => !match.simulated)) {
-    return undefined;
-  }
-
-  const finalRound = Math.max(...matches.map((match) => match.round));
-  const finalMatches = matches.filter((match) => match.round === finalRound);
-  if (finalMatches.length !== 1) return undefined;
-
-  const finalMatch = finalMatches[0];
-  const firstLeg = matches.find(
-    (match) =>
-      match.round === finalRound - 1 &&
-      match.homeTeamId === finalMatch.awayTeamId &&
-      match.awayTeamId === finalMatch.homeTeamId,
-  );
-  if (!firstLeg) {
-    return finalMatch.goals.home >= finalMatch.goals.away
-      ? finalMatch.homeTeamId
-      : finalMatch.awayTeamId;
-  }
-
-  const aggregateHomeGoals = firstLeg.goals.away + finalMatch.goals.home;
-  const aggregateAwayGoals = firstLeg.goals.home + finalMatch.goals.away;
-  return aggregateHomeGoals >= aggregateAwayGoals
-    ? firstLeg.awayTeamId
-    : firstLeg.homeTeamId;
-}
-
-function getCompetitionChampion({
-  competition,
-}: {
-  competition: CompetitionState;
-}): string | undefined {
-  const definition = COMPETITIONS.find(({ id }) => id === competition.id);
-  if (!definition) return undefined;
-
-  if (definition.rules.format === "cup") {
-    return getCupChampion(getCompetitionMatches(competition));
-  }
-
-  return getOrderedStandings(competition)[0]?.teamId;
-}
-
-function getCompetitionPlayerStatistics({
-  competition,
-  players,
-  season,
-}: {
-  competition: CompetitionState;
-  players: Record<string, Player>;
-  season: number;
-}): PlayerTournamentStatistics[] {
-  const historyKey = `${season}_${competition.id}` as HistoryKey;
-
-  return Object.values(players).flatMap((player) => {
-    const statistics = player.history?.[historyKey];
-    if (!statistics || statistics.matchesPlayed <= 0) return [];
-
-    return [
-      {
-        playerId: player.id,
-        teamId: statistics.teamId,
-        goals: statistics.role === "attacker" ? statistics.goals : 0,
-        assists: statistics.role === "attacker" ? statistics.assists : 0,
-      },
-    ];
-  });
-}
-
-function snapshotCompetition(competition: CompetitionState): CompetitionState {
-  return {
-    ...competition,
-    matches: competition.matches.map((round) =>
-      round.map((match) => ({ ...match, goals: { ...match.goals } })),
-    ),
-    standings: competition.standings.map((standing) => ({ ...standing })),
-    stats: competition.stats.map((statistic) => ({ ...statistic })),
-  };
-}
-
-function finalizeCompetitions(state: GameState, season: number): void {
-  const calendarMatches = state.calendar.flatMap((day) => day.matches);
-
-  state.competitions.forEach((competition) => {
-    const completedMatches = calendarMatches.filter(
-      (match) => match.competitionId === competition.id,
-    );
-    const rounds = [...new Set(completedMatches.map((match) => match.round))]
-      .sort((first, second) => first - second)
-      .map((round) =>
-        completedMatches.filter((match) => match.round === round),
-      );
-    competition.matches = rounds;
-    competition.stats = getCompetitionPlayerStatistics({
-      competition,
-      players: state.players,
-      season,
-    });
-
-    if (
-      completedMatches.length === 0 ||
-      completedMatches.some((match) => !match.simulated)
-    ) {
-      return;
-    }
-
-    const championId = getCompetitionChampion({ competition });
-    const champion = championId ? state.teams[championId] : undefined;
-    if (!champion) return;
-
-    addTrophy(champion, competition.id, season);
-    const historyKey = `${season}_${competition.id}` as HistoryKey;
-    Object.values(state.players).forEach((player) => {
-      const playerCompetitionStats = player.history?.[historyKey];
-      if (
-        playerCompetitionStats?.teamId === champion.id &&
-        playerCompetitionStats.matchesPlayed > 0
-      ) {
-        addTrophy(player, competition.id, season);
-      }
-    });
-  });
-
-  state.competitionHistory ??= {};
-  state.competitionHistory[season] =
-    state.competitions.map(snapshotCompetition);
 }
 
 function applyLeagueMovement({
@@ -251,11 +88,16 @@ export function advanceSeason(state: GameState): boolean {
 
   const completedSeason = state.season;
   finalizeCompetitions(state, completedSeason);
+  const qualifiedTeamIds = getNextSeasonQualifiedTeamIds({
+    competitions: state.competitions,
+    teams: state.teams,
+  });
   applyLeagueMovement({ state, season: completedSeason });
 
   const newSeason = generateSeason({
     teams: Object.values(state.teams),
     season: nextYear,
+    qualifiedTeamIds,
   });
 
   state.season = nextYear;

@@ -1,5 +1,29 @@
 import type { GameState } from "../types/state";
+import type { Player } from "../types/player";
+import type { Team } from "../types/team";
 import { isContractActive } from "./contracts";
+
+export function getMonthlyPayroll({
+  team,
+  players,
+  currentDate,
+}: {
+  team: Team;
+  players: Record<string, Player>;
+  currentDate: string;
+}): number {
+  if (team.type !== "club") return 0;
+  return Object.values(players).reduce((total, player) => {
+    if (
+      !player?.contract ||
+      player.currentTeamId !== team.id ||
+      !isContractActive(player.contract, currentDate)
+    ) {
+      return total;
+    }
+    return total + player.contract.salary;
+  }, 0);
+}
 
 type PayrollState = Pick<
   GameState,

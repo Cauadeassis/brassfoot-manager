@@ -76,6 +76,37 @@ describe("Match Generators (matches.ts)", () => {
       });
       expect(rounds).toHaveLength(3);
       expect(rounds[0]).toHaveLength(4);
+      const groupMatches = rounds.flatMap((round) => round);
+      expect(groupMatches.every((match) => match.stage === "group")).toBe(true);
+      expect(new Set(groupMatches.map((match) => match.groupId)).size).toBe(2);
+    });
+
+    it("Should distribute uneven group counts as evenly as possible", () => {
+      const teams = Array.from({ length: 18 }, (_, index) =>
+        createMockTeam(`T${index + 1}`),
+      );
+      const matches = generateMixedMatches({
+        teams,
+        competitionId: "BR_league",
+        rules: {
+          format: "mixed",
+          groupSize: 4,
+          groupStageGamesPerRound: 1,
+        } as any,
+      });
+      const groupSizes = new Map<string, Set<string>>();
+
+      matches.flat().forEach((match) => {
+        if (!match.groupId) return;
+        const groupTeams = groupSizes.get(match.groupId) ?? new Set<string>();
+        groupTeams.add(match.homeTeamId);
+        groupTeams.add(match.awayTeamId);
+        groupSizes.set(match.groupId, groupTeams);
+      });
+
+      expect(
+        [...groupSizes.values()].map((group) => group.size).sort(),
+      ).toEqual([3, 3, 4, 4, 4]);
     });
   });
   describe("generateMatches (Função Principal)", () => {

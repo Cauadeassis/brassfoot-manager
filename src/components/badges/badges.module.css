@@ -76,6 +76,22 @@
   }
 }
 
+.teamButton {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--green);
+    outline: none;
+  }
+}
+
 .teamName {
   font-weight: 500;
   font-family: sans-serif;

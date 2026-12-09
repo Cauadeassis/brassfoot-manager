@@ -1,12 +1,12 @@
 import React, { useMemo } from "react";
 import useGameStore from "../../../../stores/useGameStore";
 import { getTeamPosition } from "../../../../gameEngine/managers/standings";
-import { overallLimits } from "../../../../utils";
+import { formatMoney, overallLimits } from "../../../../utils";
 import styles from "../dashboard.module.css";
 import { DashBoardComponentProps } from "./miniStandings";
 import { getTeamStats } from "../../../../gameEngine/team";
 import { CompetitionId } from "../../../../types/competition";
-import { isContractActive } from "../../../../gameEngine/contracts";
+import { getMonthlyPayroll } from "../../../../gameEngine/payroll";
 import { useLocale, useTranslations } from "next-intl";
 
 const UserTeamStats = ({
@@ -21,18 +21,8 @@ const UserTeamStats = ({
   const currentDate = useGameStore((state) => state.currentDate);
   const userTeam = teams[userTeamId!];
   const monthlyPayroll = useMemo(() => {
-    if (!userTeam || userTeam.type !== "club") return 0;
-    return userTeam.squad.playerIds.reduce((total, playerId) => {
-      const player = players[playerId];
-      if (
-        !player?.contract ||
-        player.currentTeamId !== userTeam.id ||
-        !isContractActive(player.contract, currentDate)
-      ) {
-        return total;
-      }
-      return total + player.contract.salary;
-    }, 0);
+    if (!userTeam) return 0;
+    return getMonthlyPayroll({ team: userTeam, players, currentDate });
   }, [userTeam, players, currentDate]);
   const stats = useMemo(() => {
     if (!userTeam) return null;
@@ -86,21 +76,13 @@ const UserTeamStats = ({
       <div>
         <p>{t("finances")}</p>
         <span className={userTeam.money >= 0 ? "green-color" : "red-color"}>
-          {new Intl.NumberFormat(locale, {
-            style: "currency",
-            currency: "BRL",
-          }).format(userTeam.money)}
+          {formatMoney(userTeam.money)}
         </span>
       </div>
       {userTeam.type === "club" && (
         <div>
           <p>{t("expenses")}</p>
-          <span className="red-color">
-            {new Intl.NumberFormat(locale, {
-              style: "currency",
-              currency: "BRL",
-            }).format(monthlyPayroll)}
-          </span>
+          <span className="red-color">{formatMoney(monthlyPayroll)}</span>
           <small>{t("monthlyPayroll")}</small>
         </div>
       )}

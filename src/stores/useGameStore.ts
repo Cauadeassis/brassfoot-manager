@@ -3,6 +3,7 @@ import { immer } from "zustand/middleware/immer";
 import { simulateCPUMatches } from "../gameEngine/match/orchestrator";
 import { createMarketSlice } from "./slices/createMarketSlice";
 import { createCalendarSlice } from "./slices/createCalendarSlice";
+import { createNationalTeamSlice } from "./slices/createNationalTeamSlice";
 import { GameState } from "../types/state";
 import { getUpcomingMatches } from "../gameEngine/match/state";
 import { toast } from "./useToastStore";
@@ -10,7 +11,7 @@ import { advanceSeason as advanceSeasonState } from "../gameEngine/season";
 import { processMatchResults } from "../gameEngine/match/progression";
 import { MatchEvent } from "../types/match";
 import { Team } from "../types/team";
-import { setStarters } from "../gameEngine/team";
+import { getMatchLineupIssue, setStarters } from "../gameEngine/team";
 import { MatchSimulationError } from "../errors";
 import {
   deleteManualSave as removeManualSave,
@@ -78,6 +79,7 @@ const useGameStore = create<GameStore>()(
       ...initialGameState,
       ...createMarketSlice(...a),
       ...createCalendarSlice(...a),
+      ...createNationalTeamSlice(...a),
 
       loadState: ({ state: savedState }) =>
         set(() => normalizeGameState(savedState)),
@@ -173,6 +175,18 @@ const useGameStore = create<GameStore>()(
 
         if (!gameState.userTeamId) {
           throw MatchSimulationError.missingUserTeam();
+        }
+        const userTeam = gameState.teams[gameState.userTeamId];
+        if (!userTeam) throw MatchSimulationError.missingUserTeam();
+        const lineupIssue = getMatchLineupIssue({
+          team: userTeam,
+          playersMap: gameState.players,
+        });
+        if (lineupIssue === "insufficientPlayers") {
+          throw MatchSimulationError.insufficientPlayers();
+        }
+        if (lineupIssue === "missingGoalkeeper") {
+          throw MatchSimulationError.missingGoalkeeper();
         }
 
         const nextMatches = getUpcomingMatches({

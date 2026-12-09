@@ -12,7 +12,6 @@ import { CompetitionId } from "../../../types/competition";
 import {
   COMPETITION_SCOPE_OPTIONS,
   COMPETITION_TYPE_OPTIONS,
-  competitionTypes,
 } from "../../../filters/selectOptions";
 import { Icon } from "../../../app/components";
 import NATIONALITIES_DATA, { Nationality } from "../../../data/nationalities";
@@ -37,17 +36,12 @@ function getCompetitionFlag(id: CompetitionId): string {
   return NATIONALITIES_DATA[nationality as Nationality].flag;
 }
 
-const isClubsCompetition = (id: CompetitionId): boolean => {
-  if (id.toLowerCase().includes("clubs")) return true;
-  if (id.length > 5 && id.includes("_")) {
-    if (id.split("_")[0].length === 2) return true;
-  }
-  return false;
-};
-
-const getCompetitionType = (id: CompetitionId): CompetitionType | null => {
-  const [_, suffix] = id.split("_");
-  return competitionTypes.includes(suffix) ? (suffix as CompetitionType) : null;
+const getCompetitionType = (
+  competition: (typeof COMPETITIONS)[number],
+): CompetitionType => {
+  const suffix = competition.id.split("_").at(-1);
+  if (suffix === "supercup") return "supercup";
+  return competition.rules.format === "league" ? "league" : "cup";
 };
 export default function CompetitionsModal({
   isOpen,
@@ -60,7 +54,6 @@ export default function CompetitionsModal({
     (state) => state.competitionsModal,
   );
   const setFilter = useFiltersStore((state) => state.setFilter);
-  console.log(`Escopo atual: ${competitionScope}`);
 
   const filteredCompetitions = useMemo(() => {
     return Object.values(COMPETITIONS)
@@ -68,15 +61,12 @@ export default function CompetitionsModal({
         ...comp,
         name: getCompetitionName({ length: 1, key: comp.id, locale }),
         scope: getCompetitionScope(comp.id),
-        isClub: isClubsCompetition(comp.id),
-        type: getCompetitionType(comp.id),
+        type: getCompetitionType(comp),
       }))
       .filter((comp) => {
-        console.log(`Escopo de ${comp.id}: ${comp.scope}`);
         if (competitionScope !== "all" && comp.scope !== competitionScope)
           return false;
-        if (comp.isClub && teamType === "national") return false;
-        if (!comp.isClub && teamType === "club") return false;
+        if (comp.eligibility.teamType !== teamType) return false;
         if (competitionType !== "all" && comp.type !== competitionType)
           return false;
         return true;
@@ -128,11 +118,9 @@ export default function CompetitionsModal({
           </button>
         </header>
         <FiltersContainer ariaLabel={t("filtersLabel")}>
-          {1 + 1 === 3 && (
-            <FormButton isActive={true} onClick={handleChangeTeamType}>
-              {teamType === "club" ? t("clubs") : t("nationalTeams")}
-            </FormButton>
-          )}
+          <FormButton isActive={true} onClick={handleChangeTeamType}>
+            {teamType === "club" ? t("clubs") : t("nationalTeams")}
+          </FormButton>
           <FormSelect
             value={competitionScope}
             options={COMPETITION_SCOPE_OPTIONS}

@@ -7,10 +7,12 @@ import CompetitionsModal from "../../../../components/modals/competitions";
 import useGameStore from "../../../../stores/useGameStore";
 import { isTransferWindowOpen } from "../../../../gameEngine/transferWindow";
 import useUIStore from "../../../../stores/useUIStore";
+import useFiltersStore from "../../../../stores/useFilterStore";
 
 type NavigationMessageKey =
   | "dashboard"
   | "squad"
+  | "convocation"
   | "lineup"
   | "calendar"
   | "transfers"
@@ -48,6 +50,7 @@ export const NAVIGATION_MENU: Section[] = [
     title: "worldSection",
     items: [
       { href: "/transfers", label: "transfers", icon: "💰" },
+      { href: "/convocation", label: "convocation", icon: "📋" },
       { href: "/ranking", label: "ranking", icon: "🚀" },
       { href: "/topScorers", label: "topScorers", icon: "⚽" },
     ],
@@ -88,9 +91,20 @@ function Navigation({ onItemClick, styleMode }: NavigationProps) {
   const navClass = styleMode === "aside" ? styles.navAside : styles.navModal;
   const [isModalOpen, setIsModalOpen] = useState(false);
   const openSettingsModal = useUIStore((state) => state.openSettingsModal);
+  const setFilter = useFiltersStore((state) => state.setFilter);
   const currentDate = useGameStore((state) => state.currentDate);
+  const isNationalUser = useGameStore((state) =>
+    state.userTeamId
+      ? state.teams[state.userTeamId]?.type === "national"
+      : false,
+  );
   const transferWindowOpen = isTransferWindowOpen(currentDate);
   const handleOpenCompetitionsModal = () => {
+    setFilter(
+      "competitionsModal",
+      "teamType",
+      isNationalUser ? "national" : "club",
+    );
     setIsModalOpen(true);
   };
   return (
@@ -110,13 +124,21 @@ function Navigation({ onItemClick, styleMode }: NavigationProps) {
                 </button>
               </h3>
             ) : (
-              <h3>{t(section.title)}</h3>
+              <h3>
+                {section.title === "clubSection" && isNationalUser
+                  ? t("nationalTeamSection")
+                  : t(section.title)}
+              </h3>
             )}
 
             {section.items
-              .filter(
-                (item) => item.href !== "/transfers" || transferWindowOpen,
-              )
+              .filter((item) => {
+                if (item.href === "/transfers") {
+                  return !isNationalUser && transferWindowOpen;
+                }
+                if (item.href === "/convocation") return isNationalUser;
+                return true;
+              })
               .map((item) => (
                 <NavLink key={item.href} item={item} onClick={onItemClick} />
               ))}

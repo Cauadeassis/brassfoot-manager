@@ -62,8 +62,8 @@ describe("createTeam", () => {
     expect(team.uniformDesign).toEqual({
       design: "monoColor",
       colors: {
-        primary: BASE_TEAM_COLORS.green,
-        number: BASE_TEAM_COLORS.yellow,
+        primary: BASE_TEAM_COLORS.yellow,
+        number: BASE_TEAM_COLORS.green,
       },
     });
   });

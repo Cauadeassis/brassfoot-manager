@@ -3,6 +3,7 @@ import {
   addPlayer,
   assignShirtNumbers,
   getGoalkeeper,
+  getMatchLineupIssue,
   getSquad,
   getStarters,
   getTeamStats,
@@ -12,7 +13,7 @@ import {
   resetTakersForStarters,
   updateOverall,
 } from "../../gameEngine/team";
-import { Player } from "../../types/player";
+import { Player, Position } from "../../types/player";
 import { Team } from "../../types/team";
 
 describe("Team Management", () => {
@@ -200,6 +201,82 @@ describe("Team Management", () => {
       const squad = getSquad({ team: argentina, playersMap: mockPlayersMap });
       expect(squad).toHaveLength(2);
       expect(squad[0].id).toBe("LionelMessi");
+    });
+
+    describe("match lineup readiness", () => {
+      it("allows seven starters when a goalkeeper is available", () => {
+        const playerIds = [
+          "DibuMartinez",
+          "LionelMessi",
+          "DiMaria",
+          "field-4",
+          "field-5",
+          "field-6",
+          "field-7",
+        ];
+        const players = { ...mockPlayersMap };
+        const positions: Position[] = ["ZA", "LD", "LE", "VOL"];
+        playerIds.slice(3).forEach((id, index) => {
+          players[id] = {
+            ...mockPlayersMap.LionelMessi,
+            id,
+            position: positions[index],
+          };
+        });
+        const team = {
+          ...argentina,
+          squad: {
+            ...argentina.squad,
+            playerIds,
+            starterIds: playerIds,
+          },
+        };
+
+        expect(getMatchLineupIssue({ team, playersMap: players })).toBeNull();
+      });
+
+      it("rejects fewer than seven available starters", () => {
+        const team = {
+          ...argentina,
+          squad: {
+            ...argentina.squad,
+            playerIds: ["DibuMartinez", "LionelMessi", "DiMaria"],
+            starterIds: ["DibuMartinez", "LionelMessi", "DiMaria"],
+          },
+        };
+
+        expect(getMatchLineupIssue({ team, playersMap: mockPlayersMap })).toBe(
+          "insufficientPlayers",
+        );
+      });
+
+      it("requires a goalkeeper in the starting lineup", () => {
+        const playerIds = [
+          "LionelMessi",
+          "DiMaria",
+          "field-3",
+          "field-4",
+          "field-5",
+          "field-6",
+          "field-7",
+        ];
+        const players = { ...mockPlayersMap };
+        playerIds.slice(2).forEach((id) => {
+          players[id] = { ...mockPlayersMap.LionelMessi, id, position: "ZA" };
+        });
+        const team = {
+          ...argentina,
+          squad: {
+            ...argentina.squad,
+            playerIds: [...playerIds, "DibuMartinez"],
+            starterIds: playerIds,
+          },
+        };
+
+        expect(getMatchLineupIssue({ team, playersMap: players })).toBe(
+          "missingGoalkeeper",
+        );
+      });
     });
 
     it("Should return the starter GK", () => {

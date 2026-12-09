@@ -34,7 +34,7 @@ export interface TeamStatistics {
   matchesPlayed: number;
 }
 export type HistoryKey = `${number}_${CompetitionId}`; // 2026_ES_league
-export type TeamHistoryMap = Record<HistoryKey, TeamStatistics>;
+export type TeamHistoryMap = Partial<Record<HistoryKey, TeamStatistics>>;
 export interface Team {
   id: string;
   name: string;

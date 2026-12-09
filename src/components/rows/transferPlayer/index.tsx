@@ -27,6 +27,9 @@ interface TransferPlayerRowProps {
   disabledReason?: string;
   onPropose: (player: MarketPlayer) => void;
   layoutMode?: "desktop" | "compact" | "card";
+  purpose?: "transfer" | "convocation";
+  actionLabel?: string;
+  hideNationality?: boolean;
 }
 
 function TransferPlayerRow({
@@ -35,14 +38,18 @@ function TransferPlayerRow({
   disabledReason,
   onPropose,
   layoutMode = "desktop",
+  purpose = "transfer",
+  actionLabel,
+  hideNationality = false,
 }: TransferPlayerRowProps) {
   const t = useTranslations("transfers");
   const locale = useLocale();
   const openPlayerModal = useUIStore((state) => state.openPlayerModal);
   const { originTeam, id, value, position, age, nationality, overall, name } =
     marketPlayer;
+  const isConvocation = purpose === "convocation";
 
-  const handleBuyClick = () => {
+  const handleActionClick = () => {
     if (!canAfford) return;
     onPropose(marketPlayer);
   };
@@ -53,34 +60,38 @@ function TransferPlayerRow({
         player={marketPlayer}
         isDisabled={!canAfford}
         topRightContent={
-          originTeam ? (
-            <div>
+          <div>
+            {originTeam ? (
               <TeamBadge
+                teamId={originTeam.id}
                 teamShield={originTeam.shield}
                 teamName={originTeam.name}
                 isMobile={true}
               />
-              {!canAfford && disabledReason && (
-                <span className={styles.windowClosedTag}>{disabledReason}</span>
-              )}
-            </div>
-          ) : (
-            <span className={styles.freeAgentTag}>{t("freeAgent")}</span>
-          )
+            ) : (
+              <span className={styles.freeAgentTag}>{t("freeAgent")}</span>
+            )}
+            {!canAfford && disabledReason && (
+              <span className={styles.windowClosedTag}>{disabledReason}</span>
+            )}
+          </div>
         }
         customValue={
-          <span
-            className={`${styles.valueTag} ${!canAfford ? styles.noFunds : ""}`}
-          >
-            {formatMoney(value, 1, locale)}
-          </span>
+          !isConvocation && (
+            <span
+              className={`${styles.valueTag} ${!canAfford ? styles.noFunds : ""}`}
+            >
+              {formatMoney(value, 1, locale)}
+            </span>
+          )
         }
         actionButton={
-          canAfford
+          canAfford || isConvocation
             ? {
-                action: handleBuyClick,
+                action: handleActionClick,
                 type: "buy",
-                label: originTeam ? t("propose") : t("sign"),
+                label: actionLabel ?? (originTeam ? t("propose") : t("sign")),
+                disabled: !canAfford,
               }
             : undefined
         }
@@ -116,15 +127,18 @@ function TransferPlayerRow({
         <PositionBadge position={position} isMobile={isCompact} />
       </td>
       <td className={styles.age}>{age}</td>
-      <td>
-        <NationalityBadge nationality={nationality} />
-      </td>
+      {!hideNationality && (
+        <td>
+          <NationalityBadge nationality={nationality} />
+        </td>
+      )}
       <td>
         <OverallBadge overall={overall} />
       </td>
       <td>
         {originTeam ? (
           <TeamBadge
+            teamId={originTeam.id}
             teamShield={originTeam.shield}
             teamName={originTeam.name}
             isMobile={isCompact}
@@ -133,46 +147,53 @@ function TransferPlayerRow({
           <span className={styles.freeAgentTag}>{t("freeAgent")}</span>
         )}
       </td>
-      <td className={!isCompact ? "yellow-color" : ""}>
-        <span
-          className={
-            isCompact
-              ? `${styles.valueTag} ${canAfford ? styles.canBuy : styles.noFunds}`
-              : ""
-          }
-          onClick={
-            isCompact && canAfford
-              ? (event) => {
-                  event.stopPropagation();
-                  handleBuyClick();
-                }
-              : undefined
-          }
-          title={
-            isCompact
-              ? canAfford
-                ? originTeam
-                  ? t("proposeTitle")
-                  : t("signTitle")
-                : (disabledReason ?? t("noFunds"))
-              : undefined
-          }
-        >
-          {formatMoney(value, 1, locale)}
-        </span>
-      </td>
-      <td>
-        {!isCompact &&
-          (canAfford ? (
-            <button className="green-button" onClick={handleBuyClick}>
-              {originTeam ? t("propose") : t("sign")}
+      {!isConvocation && (
+        <td className={!isCompact ? "yellow-color" : ""}>
+          <span
+            className={
+              isCompact
+                ? `${styles.valueTag} ${canAfford ? styles.canBuy : styles.noFunds}`
+                : ""
+            }
+            onClick={
+              isCompact && canAfford
+                ? (event) => {
+                    event.stopPropagation();
+                    handleActionClick();
+                  }
+                : undefined
+            }
+            title={
+              isCompact
+                ? canAfford
+                  ? originTeam
+                    ? t("proposeTitle")
+                    : t("signTitle")
+                  : (disabledReason ?? t("noFunds"))
+                : undefined
+            }
+          >
+            {formatMoney(value, 1, locale)}
+          </span>
+        </td>
+      )}
+      {(isConvocation || !isCompact) && (
+        <td>
+          {canAfford || isConvocation ? (
+            <button
+              className="green-button"
+              onClick={handleActionClick}
+              disabled={!canAfford}
+            >
+              {actionLabel ?? (originTeam ? t("propose") : t("sign"))}
             </button>
           ) : (
             <span className={styles.noFundsTag}>
               {disabledReason ?? t("noFunds")}
             </span>
-          ))}
-      </td>
+          )}
+        </td>
+      )}
     </tr>
   );
 }

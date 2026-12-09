@@ -45,7 +45,7 @@ export interface Injury {
   permanentPhysicalPenalty: number;
 }
 
-export type PlayerHistoryMap = Record<HistoryKey, PlayerStatistics>;
+export type PlayerHistoryMap = Partial<Record<HistoryKey, PlayerStatistics>>;
 
 export interface BaseSkills {
   shooting: number;

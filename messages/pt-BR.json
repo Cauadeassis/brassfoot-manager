@@ -33,14 +33,25 @@
     "loadingSave": "Carregando save do jogo...",
     "notAvailable": "Ainda não está disponível."
   },
-  "scout": {
-    "close": "Fechar relatório de observação",
+  "team": {
+    "close": "Fechar detalhes do time",
     "nationalLeague": "Liga Nacional",
-    "noPosition": "Sem posição ({competition})",
-    "position": "{position}º ({competition})",
-    "ranking": "Pontuação",
-    "rankingPoints": "Pontuação no Ranking",
-    "lastMatches": "Últimas partidas"
+    "unranked": "Sem posição em {competition}",
+    "leaguePosition": "{position}º lugar em {competition}",
+    "overall": "Overall",
+    "recentMatches": "Últimas partidas",
+    "noMatches": "Nenhuma partida disputada ainda.",
+    "unknownTeam": "Time desconhecido",
+    "finances": "Finanças",
+    "netWorth": "Saldo",
+    "monthlyExpenses": "Despesas mensais",
+    "monthlyPayroll": "Folha salarial mensal",
+    "trophies": "Títulos",
+    "noTrophies": "Este time ainda não conquistou títulos.",
+    "unknownCompetition": "Competição desconhecida",
+    "reserves": "Reservas ({count})",
+    "noReserves": "Nenhum jogador reserva disponível neste elenco.",
+    "viewPlayer": "Ver detalhes de {name}"
   },
   "metadata": {
     "title": "Futebol de Bolso",
@@ -61,11 +72,17 @@
   "settings": {
     "title": "Configurações",
     "language": "Idioma",
-    "close": "Fechar configurações"
+    "close": "Fechar configurações",
+    "exitGame": "Sair",
+    "nationalRosterPreference": "Elenco das seleções",
+    "nationalRosterNotChosen": "Perguntar na primeira carreira",
+    "automaticNationalRoster": "Convocar os melhores automaticamente",
+    "manualNationalRoster": "Montar o elenco do zero",
+    "nationalRosterHelp": "Aplica-se às novas carreiras de seleção; não altera o save atual."
   },
   "saves": {
     "title": "Gerenciar saves",
-    "description": "O autosave é atualizado automaticamente. Os slots manuais ficam preservados até você sobrescrevê-los ou excluí-los.",
+    "description": "O autosave sobrescreve o Slot 1 após cada passagem de dia ou partida. Os Slots 2–5 são para saves manuais.",
     "loading": "Carregando saves...",
     "accessError": "Não foi possível acessar os saves deste navegador.",
     "listError": "Não foi possível carregar a lista de saves.",
@@ -81,13 +98,11 @@
     "emptySlot": "Slot vazio",
     "emptySlotDescription": "Salve sua carreira aqui para criar um ponto de retorno.",
     "autoSave": "Autosave",
-    "autoSaveLabel": "Atualizado automaticamente",
-    "noAutoSave": "Nenhum autosave disponível",
-    "autoSaveDescription": "O autosave será criado quando uma carreira estiver em andamento.",
-    "manualSaves": "Saves manuais",
+    "autoSaveLabel": "Slot 1 · Atualizado automaticamente",
+    "autoSaveDescription": "O autosave será criado neste slot quando uma carreira estiver em andamento.",
     "loadCareerToSave": "Carregue uma carreira para salvar em um slot manual.",
     "pageTitle": "Gerenciar saves",
-    "savedSlots": "Saves manuais"
+    "savedSlots": "Slots de save"
   },
   "newGame": {
     "description": "Configure os filtros e escolha sua equipe para iniciar a carreira",
@@ -99,7 +114,12 @@
     "feminine": "Feminino",
     "clubs": "Clubes",
     "nationalTeams": "Seleções",
-    "division": "Série {division}"
+    "division": "Série {division}",
+    "rosterChoiceTitle": "Deseja já começar com um elenco ou montar o elenco do zero?",
+    "rosterChoiceDescription": "Essa preferência poderá ser alterada em Configurações.",
+    "rosterChoiceAutomatic": "Começar com elenco",
+    "rosterChoiceManual": "Montar do zero",
+    "cancel": "Cancelar"
   },
   "filters": {
     "selectCompetition": "Selecionar Competição",
@@ -193,6 +213,9 @@
   },
   "matchesPage": {
     "loading": "Carregando calendário do campeonato...",
+    "noCalendar": "Não há partidas agendadas para esta temporada.",
+    "noCareer": "Nenhuma carreira está carregada.",
+    "backToHome": "Voltar ao início",
     "noCompetition": "Nenhuma competição selecionada",
     "selectCompetition": "Selecione uma competição, por favor.",
     "title": "JOGOS",
@@ -201,6 +224,8 @@
   "squad": {
     "title": "ELENCO",
     "loading": "Carregando elenco do clube...",
+    "noCareer": "Nenhuma carreira está carregada.",
+    "backToHome": "Voltar ao início",
     "searchPlayer": "Buscar jogador...",
     "noPlayers": "Nenhum jogador encontrado com esses filtros.",
     "playerCount": "{count, plural, =0 {0 jogadores} one {# jogador} other {# jogadores}} {category}"
@@ -210,6 +235,8 @@
     "selectOne": "Selecione uma competição, por favor.",
     "selectFromMenu": "Selecione uma competição no menu superior para ver os detalhes.",
     "classifications": "Classificações",
+    "groupStandings": "Fase de grupos",
+    "groupName": "Grupo {name}",
     "noTeams": "Nenhum time cadastrado nesta divisão.",
     "team": "Time",
     "goalsFor": "GP",
@@ -223,10 +250,12 @@
     "roundOf16": "Oitavas",
     "quarterFinal": "Quartas",
     "semiFinal": "Semifinal",
-    "final": "Final"
+    "final": "Final",
+    "penaltyGoals": "P{score}"
   },
   "game": {
     "clubSection": "Clube",
+    "nationalTeamSection": "Seleção",
     "worldSection": "Mundo",
     "competitionSection": "Competição",
     "navigation": "Navegação",
@@ -235,6 +264,7 @@
     "switchCompetition": "Trocar competição",
     "dashboard": "Dashboard",
     "squad": "Elenco",
+    "convocation": "Convocação",
     "lineup": "Escalação",
     "calendar": "Calendário",
     "transfers": "Transferências",
@@ -248,6 +278,8 @@
     "loadingTactics": "Carregando gerenciador tático...",
     "loadingCalendar": "Carregando calendário do campeonato...",
     "simulateError": "Ocorreu um erro inesperado ao tentar simular a partida.",
+    "insufficientPlayers": "São necessários pelo menos 7 jogadores disponíveis para iniciar a partida.",
+    "matchGoalkeeperRequired": "A escalação precisa ter um goleiro disponível.",
     "suspension": "Um jogador foi suspenso. Verifique a situação do elenco.",
     "advanceError": "Erro ao avançar o dia.",
     "playMatch": "Jogar partida",
@@ -257,8 +289,8 @@
     "injuryDetails": "Lesão: {player} — {severity}. Verifique a situação do elenco.",
     "overall": "Overall",
     "leaguePosition": "Posição ({competition})",
-    "finances": "Finanças",
-    "expenses": "Gastos",
+    "finances": "Saldo",
+    "expenses": "Despesas",
     "monthlyPayroll": "Folha salarial mensal",
     "club": "Clube",
     "goalDifference": "SG",
@@ -266,7 +298,7 @@
     "lastMatches": "Últimas partidas",
     "noMatch": "Sem partida",
     "pending": "Pendente",
-    "analyzeOpponent": "Analisar adversário",
+    "viewTeam": "Ver detalhes do time",
     "freeAgent": "Livre",
     "nationalLeague": "Liga Nacional",
     "upcomingMatches": "Próximos Jogos",
@@ -274,6 +306,22 @@
     "seasonEnded": "Temporada encerrada!",
     "noResults": "Nenhum resultado ainda.",
     "closeNavigation": "Fechar menu de navegação"
+  },
+  "convocation": {
+    "title": "Convocação",
+    "playerCount": "{count}/26 convocados",
+    "searchPlayer": "Buscar jogador...",
+    "position": "Posição",
+    "club": "Clube atual",
+    "callUp": "Convocar",
+    "release": "Desconvocar",
+    "available": "Jogadores disponíveis",
+    "selected": "Jogadores convocados",
+    "noCandidates": "Nenhum jogador elegível encontrado.",
+    "maximumReached": "A seleção já tem 26 jogadores convocados.",
+    "nationalPlayersOnly": "A convocação só aceita jogadores da nacionalidade da seleção.",
+    "minimumPlayers": "São necessários pelo menos 7 jogadores disponíveis para iniciar uma partida.",
+    "goalkeeperRequired": "A escalação precisa ter um goleiro disponível."
   },
   "lastMatches": {
     "win": "Vitória",
@@ -283,6 +331,7 @@
   },
   "match": {
     "finalWhistle": "Fim da partida — {status}",
+    "penaltyShootout": "Decidido nos pênaltis: {home}–{away}",
     "accelerate": "Acelerar",
     "skipHalfTime": "Pular o intervalo",
     "close": "Fechar",
@@ -386,17 +435,18 @@
   "matchRow": {
     "home": "CASA",
     "away": "FORA",
-    "analyze": "Analisar {name}",
     "round": "ROD {round}",
     "groupRound": "GRUPOS - ROD {round}",
     "final": "Final",
     "semiFinal": "Semifinal",
     "quarterFinal": "Quartas",
     "roundOf16": "Oitavas",
-    "roundOf32": "16 avos"
+    "roundOf32": "16 avos",
+    "penaltyShootout": "Pên. {home}–{away}"
   },
   "topScorers": {
     "title": "Artilharia",
+    "freeAgent": "LIVRE",
     "all": "Geral",
     "allCompetitions": "Todas as Competições",
     "unknownCompetition": "Competição desconhecida",
@@ -461,6 +511,7 @@
     "viewTeam": "Ver detalhes de {name}"
   },
   "toast": {
+    "careerStartError": "Não foi possível iniciar a carreira. Tente novamente.",
     "saveProgressError": "Não foi possível salvar o progresso.",
     "saveAccessError": "Não foi possível acessar os saves deste navegador.",
     "marketOfferExpired": "A oferta expirou.",

@@ -9,6 +9,7 @@ export interface ToastItem {
 }
 
 export type ToastMessageKey =
+  | "careerStartError"
   | "saveProgressError"
   | "saveAccessError"
   | "marketOfferExpired"

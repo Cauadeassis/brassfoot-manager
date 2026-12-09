@@ -11,6 +11,7 @@ import { Icon } from "../../app/components";
 import { useLocale } from "next-intl";
 import type { AppLocale } from "../../i18n/locale";
 import { useTranslations } from "next-intl";
+import useUIStore from "../../stores/useUIStore";
 interface PositionBadgeProps {
   position: Position;
   isMobile?: boolean;
@@ -25,6 +26,7 @@ interface TeamBadgeProps {
   isMobile?: boolean;
   teamShield: string;
   teamName: string;
+  teamId?: string;
 }
 
 interface SerieBadgeProps {
@@ -78,11 +80,26 @@ export function TeamBadge({
   teamShield,
   teamName,
   isMobile = false,
+  teamId,
 }: TeamBadgeProps) {
-  return (
-    <div className={`${styles.teamContainer}`}>
+  const openTeamModal = useUIStore((state) => state.openTeamModal);
+  const t = useTranslations("teamRows");
+  const content = (
+    <>
       <Icon name={teamShield} className={styles.shieldIcon} />
       {!isMobile && <span className={styles.teamName}>{teamName}</span>}
-    </div>
+    </>
+  );
+  if (!teamId) return <div className={styles.teamContainer}>{content}</div>;
+
+  return (
+    <button
+      type="button"
+      className={`${styles.teamContainer} ${styles.teamButton}`}
+      onClick={() => openTeamModal(teamId)}
+      aria-label={t("viewTeam", { name: teamName })}
+    >
+      {content}
+    </button>
   );
 }

@@ -53,7 +53,11 @@ function StandingsRow({
     <tr className={`${styles.standingsRow} ${rowClass}`}>
       <td className={zone?.colorClass || ""}>{index + 1}</td>
       <td>
-        <TeamBadge teamShield={team.shield} teamName={team.name} />
+        <TeamBadge
+          teamId={team.id}
+          teamShield={team.shield}
+          teamName={team.name}
+        />
       </td>
       {variant === "full" && (
         <>

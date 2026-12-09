@@ -15,6 +15,11 @@ export default function MatchModal() {
   const t = useTranslations("match");
   const activeMatch = useUIStore((state) => state.activeMatch);
   const activeMatchId = activeMatch?.id;
+  const completedMatch = useGameStore((state) =>
+    activeMatchId
+      ? state.results.find((match) => match.id === activeMatchId)
+      : undefined,
+  );
   const closeMatchModal = useUIStore((state) => state.closeMatchModal);
   const processMatchResults = useGameStore((state) => state.finishMatch);
   const userTeamId = useGameStore((state) => state.userTeamId);
@@ -161,13 +166,31 @@ export default function MatchModal() {
         />
         <output>
           {status.isFinished && (
-            <div className={`opacity ${styles.logItem}`}>
-              <span className={styles.minutes}>90'</span>
-              <span className={styles.icon}>🏁</span>
-              <span className={styles.text}>
-                <strong>{t("finalWhistle", { status: status.message })}</strong>
-              </span>
-            </div>
+            <>
+              <div className={`opacity ${styles.logItem}`}>
+                <span className={styles.minutes}>90'</span>
+                <span className={styles.icon}>🏁</span>
+                <span className={styles.text}>
+                  <strong>
+                    {t("finalWhistle", { status: status.message })}
+                  </strong>
+                </span>
+              </div>
+              {completedMatch?.penaltyShootout && (
+                <div className={`opacity ${styles.logItem}`}>
+                  <span className={styles.minutes}>PK</span>
+                  <span className={styles.icon}>⚽</span>
+                  <span className={styles.text}>
+                    <strong>
+                      {t("penaltyShootout", {
+                        home: completedMatch.penaltyShootout.home,
+                        away: completedMatch.penaltyShootout.away,
+                      })}
+                    </strong>
+                  </span>
+                </div>
+              )}
+            </>
           )}
           {logs.map((log) => (
             <LogItem key={log.id} log={log} />

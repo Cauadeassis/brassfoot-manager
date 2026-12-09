@@ -15,7 +15,7 @@ import { Modality } from "../types/team";
 import { PlayerGenerationError } from "../errors";
 import { CompetitionId } from "../types/competition";
 import { createContractFromOffer, generateAIContractOffer } from "./contracts";
-import { emptyBaseStatistics } from "./match/progression";
+import { emptyBaseStatistics } from "./match/progression/playerStatistics";
 
 export interface GeneratePlayerProps {
   position: Position;
@@ -39,7 +39,7 @@ export const getPlayerStats = ({
   let goals = 0,
     assists = 0,
     defenses = 0;
-  Object.entries(player.history ?? {}).forEach(([historyKey, rawStats]) => {
+  Object.entries(player.history ?? {}).forEach(([historyKey, stats]) => {
     const matchesSeason =
       season === undefined || historyKey.startsWith(`${season}_`);
     const matchesCompetition =
@@ -47,7 +47,7 @@ export const getPlayerStats = ({
       !competitionId ||
       historyKey.endsWith(`_${competitionId}`);
     if (matchesSeason && matchesCompetition) {
-      const stats = rawStats as PlayerStatistics;
+      if (!stats) return;
       matchesPlayed += stats.matchesPlayed || 0;
       yellowCards += stats.yellowCards || 0;
       redCards += stats.redCards || 0;
@@ -139,8 +139,17 @@ const POSITION_SKILLS_MAP: Record<
   MD: (base) => ({ dribbling: base(), defense: base() }),
 };
 
+const skillValueBySkill: Record<Skill, (skills: PlayerSkills) => number> = {
+  shooting: (skills) => skills.shooting,
+  vision: (skills) => skills.vision,
+  physical: (skills) => skills.physical,
+  dribbling: (skills) => ("dribbling" in skills ? skills.dribbling : 0),
+  defense: (skills) => ("defense" in skills ? skills.defense : 0),
+  reflexes: (skills) => ("reflexes" in skills ? skills.reflexes : 0),
+};
+
 const getSkillValue = ({ skills, skill }: GetSkillValueProps): number =>
-  (skills as any)[skill] ?? 0;
+  skillValueBySkill[skill](skills);
 
 const getOverallExponent = ({ overall }: GetOverallExponentProps): number => {
   if (overall >= 100) return 2.4;
@@ -220,6 +229,21 @@ export const getPlayerTeam = ({
 }: GetPlayerTeamProps): Team | null => {
   if (!player.currentTeamId) return null;
   return teamsMap[player.currentTeamId] ?? null;
+};
+
+export const getPlayerClub = ({
+  player,
+  teamsMap,
+}: GetPlayerTeamProps): Team | null => {
+  const currentTeam = getPlayerTeam({ player, teamsMap });
+  if (currentTeam?.type === "club") return currentTeam;
+
+  return (
+    Object.values(teamsMap).find(
+      (team) =>
+        team.type === "club" && team.squad.playerIds.includes(player.id),
+    ) ?? null
+  );
 };
 
 export const refreshPlayerStats = ({ player }: PlayerActionProps): Player => {

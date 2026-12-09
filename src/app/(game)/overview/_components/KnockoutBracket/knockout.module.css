@@ -91,10 +91,16 @@
       min-width: 22px;
       text-align: center;
     }
+
+    .penaltyScore {
+      color: #a1a1aa;
+      font-size: 0.65rem;
+      white-space: nowrap;
+    }
   }
 }
 
-.winner .teamScore {
+.winner .score {
   background-color: #22c55e;
   color: #000;
 }

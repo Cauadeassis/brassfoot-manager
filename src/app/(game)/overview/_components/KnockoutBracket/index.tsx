@@ -6,7 +6,12 @@ import useGameStore from "../../../../../stores/useGameStore";
 import useFiltersStore from "../../../../../stores/useFilterStore";
 import SectionHeader from "../../../_components/sectionHeader";
 import { Match } from "../../../../../types/match";
-import { getAggregateScore } from "../../../../../gameEngine/match/aggregate";
+import COMPETITIONS from "../../../../../data/competitions";
+import {
+  getKnockoutWinnerId,
+  getPenaltyShootoutScore,
+  getAggregateScore,
+} from "../../../../../gameEngine/match/aggregate";
 import { useTranslations } from "next-intl";
 
 interface TeamLike {
@@ -52,12 +57,19 @@ export default function KnockoutBracket() {
   const competitionId = useFiltersStore(
     (state) => state.globalFilters.generalCompetitionId,
   );
+  const competition = COMPETITIONS.find(({ id }) => id === competitionId);
   const competitionMatches = useMemo(() => {
     if (!competitionId) return [];
     return calendar
       .flatMap((day) => day.matches)
-      .filter((match) => match.competitionId === competitionId);
-  }, [calendar, competitionId]);
+      .filter(
+        (match) =>
+          match.competitionId === competitionId &&
+          (competition?.rules.format === "mixed"
+            ? match.stage === "knockout"
+            : match.stage !== "group"),
+      );
+  }, [calendar, competition, competitionId]);
   const bracket = useMemo(() => {
     if (!competitionMatches || competitionMatches.length === 0) return null;
     const groupedByRound = competitionMatches.reduce(
@@ -247,18 +259,25 @@ interface TeamRowProps {
   shield?: string;
   score?: string;
   isWinner?: boolean;
+  penaltyScore?: number;
 }
 
 function TeamRow({
   shield = "/BlankShield.svg",
   score = "-",
   isWinner = false,
+  penaltyScore,
 }: TeamRowProps) {
-  const winnerStyle = isWinner ? "styles.winner" : "";
+  const t = useTranslations("competitions");
   return (
-    <div className={`${styles.teamRow} ${winnerStyle}`}>
+    <div className={`${styles.teamRow} ${isWinner ? styles.winner : ""}`}>
       <img src={shield} alt="" className={styles.shield} />
       <span className={styles.score}>{score}</span>
+      {penaltyScore !== undefined && (
+        <span className={styles.penaltyScore}>
+          {t("penaltyGoals", { score: penaltyScore })}
+        </span>
+      )}
     </div>
   );
 }
@@ -284,20 +303,22 @@ function MatchCard({
   const homeTeam = teamsDict[match.homeTeamId];
   const awayTeam = teamsDict[match.awayTeamId];
   const aggregateScore = getAggregateScore({ match, competitionMatches });
-  const homeWon = aggregateScore.home > aggregateScore.away;
-  const awayWon = aggregateScore.away > aggregateScore.home;
+  const winnerId = getKnockoutWinnerId({ match, competitionMatches });
+  const penaltyScore = getPenaltyShootoutScore({ match, competitionMatches });
 
   return (
     <div className={styles.matchCard}>
       <TeamRow
         shield={homeTeam?.shield}
         score={aggregateScore.home.toString()}
-        isWinner={homeWon}
+        isWinner={winnerId === match.homeTeamId}
+        penaltyScore={penaltyScore?.home}
       />
       <TeamRow
         shield={awayTeam?.shield}
         score={aggregateScore.away.toString()}
-        isWinner={awayWon}
+        isWinner={winnerId === match.awayTeamId}
+        penaltyScore={penaltyScore?.away}
       />
     </div>
   );
@@ -334,8 +355,8 @@ function FinalMatchCard({
   const homeTeam = teamsDict[match.homeTeamId];
   const awayTeam = teamsDict[match.awayTeamId];
   const aggregateScore = getAggregateScore({ match, competitionMatches });
-  const homeWon = aggregateScore.home > aggregateScore.away;
-  const awayWon = aggregateScore.away > aggregateScore.home;
+  const winnerId = getKnockoutWinnerId({ match, competitionMatches });
+  const penaltyScore = getPenaltyShootoutScore({ match, competitionMatches });
 
   return (
     <div
@@ -346,13 +367,15 @@ function FinalMatchCard({
         <TeamRow
           shield={homeTeam?.shield}
           score={aggregateScore.home.toString()}
-          isWinner={homeWon}
+          isWinner={winnerId === match.homeTeamId}
+          penaltyScore={penaltyScore?.home}
         />
         <span>×</span>
         <TeamRow
           shield={awayTeam?.shield}
           score={aggregateScore.away.toString()}
-          isWinner={awayWon}
+          isWinner={winnerId === match.awayTeamId}
+          penaltyScore={penaltyScore?.away}
         />
       </div>
     </div>

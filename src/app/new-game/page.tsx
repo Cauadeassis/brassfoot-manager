@@ -1,11 +1,11 @@
 "use client";
-import { useMemo, useCallback, useState } from "react";
+import { useMemo, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import useUIStore from "../../stores/useUIStore";
 import NATIONALITIES_DATA, { Nationality } from "../../data/nationalities";
 import useGameStore from "../../stores/useGameStore";
-import generateSeason from "../../gameEngine/generators/season";
+import { initializeCareer } from "../../gameEngine/initializeCareer";
 import { Team } from "../../types/team";
 import TeamCard from "../components";
 import styles from "./selector.module.css";
@@ -22,16 +22,21 @@ import {
 } from "../../filters/selectOptions";
 import { Region } from "../../types/competition";
 import useFiltersStore from "../../stores/useFilterStore";
-import { Player } from "../../types/player";
+import { grantGameSession } from "../../gameSession";
+import { generateTeam } from "../../gameEngine/team";
 import {
-  generateSquad,
-  generateTeam,
-  setStarters,
-} from "../../gameEngine/team";
-import { GameState } from "../../types/state";
-import { VirtuosoGrid } from "react-virtuoso";
+  getNationalRosterPreference,
+  NationalRosterPreference,
+  setNationalRosterPreference,
+} from "../../stores/nationalRosterPreference";
+import { populateNationalTeams } from "../../gameEngine/nationalTeams";
+import { toast } from "../../stores/useToastStore";
 export default function NewGame() {
   const [searchQuery, setSearchQuery] = useState("");
+  const [pendingNationalTeam, setPendingNationalTeam] = useState<Team | null>(
+    null,
+  );
+  const rosterChoiceDialogRef = useRef<HTMLDialogElement>(null);
   const router = useRouter();
   const locale = useLocale();
   const t = useTranslations("newGame");
@@ -59,6 +64,12 @@ export default function NewGame() {
     (state) => state.startGamePage,
   );
   const setFilter = useFiltersStore((state) => state.setFilter);
+  useEffect(() => {
+    const dialog = rosterChoiceDialogRef.current;
+    if (!dialog) return;
+    if (pendingNationalTeam && !dialog.open) dialog.showModal();
+    if (!pendingNationalTeam && dialog.open) dialog.close();
+  }, [pendingNationalTeam]);
   const handleChangeTeamType = () => {
     const nextType = teamType === "club" ? "national" : "club";
     setFilter("startGamePage", "teamType", nextType);
@@ -102,54 +113,40 @@ export default function NewGame() {
       });
   }, [teams, teamType, division, region, nationality, searchQuery]);
   const startGame = useCallback(
-    async (chosenTeam: Team) => {
+    async (chosenTeam: Team, rosterPreference: NationalRosterPreference) => {
       if (!modality) return;
-      const startDate = "2026-01-01";
-      const teamsRecord: Record<string, Team> = {};
-      const playersRecord: Record<string, Player> = {};
-      const teamValues = Object.values(teams);
-      for (const team of teamValues) {
-        const result = await generateSquad({ team, modality, startDate });
-        if (!result) continue;
-        const { updatedTeam, squad } = result;
-        squad.forEach((player) => {
-          playersRecord[player.id] = player;
-        });
-        teamsRecord[updatedTeam.id] = updatedTeam;
-      }
-      Object.values(teamsRecord).forEach((team) => {
-        teamsRecord[team.id] = setStarters({
-          team,
-          playersMap: playersRecord,
-          modality,
-        });
-      });
-
-      const { calendar, competitions } = generateSeason({
-        teams: Object.values(teamsRecord),
-        season: 2026,
-      });
-
-      const state: GameState = {
-        currentDate: startDate,
-        modality,
-        season: 2026,
-        status: "IDLE",
-        teams: teamsRecord,
-        players: playersRecord,
-        payrollSalaryDays: {},
+      const state = await initializeCareer({
+        teams,
         userTeamId: chosenTeam.id,
-        competitions,
-        competitionHistory: {},
-        calendar,
-        notifications: [],
-        results: [],
-      };
-
+        modality,
+        nationalRosterPreference: rosterPreference,
+      });
       loadState({ state });
     },
     [modality, teams, loadState],
   );
+
+  const startCareer = useCallback(
+    async (chosenTeam: Team, preference: NationalRosterPreference) => {
+      try {
+        await startGame(chosenTeam, preference);
+        if (chosenTeam.type === "national") {
+          setNationalRosterPreference(preference);
+        }
+        grantGameSession();
+        router.push(
+          chosenTeam.type === "national" && preference === "manual"
+            ? "/convocation"
+            : "/dashboard",
+        );
+      } catch (error) {
+        console.error("Failed to initialize career", error);
+        toast({ messageKey: "careerStartError", type: "error" });
+      }
+    },
+    [router, startGame],
+  );
+
   const handleTeamClick = useCallback(
     (chosenTeam: Team) => {
       openModal([
@@ -159,14 +156,18 @@ export default function NewGame() {
           description: chosenTeam.description,
           trophies: chosenTeam.trophies,
           onConfirm: () => {
-            startGame(chosenTeam);
-            router.push("/dashboard");
+            const preference = getNationalRosterPreference();
+            if (chosenTeam.type === "national" && !preference) {
+              setPendingNationalTeam(chosenTeam);
+              return;
+            }
+            void startCareer(chosenTeam, preference ?? "automatic");
           },
           canCancel: true,
         },
       ]);
     },
-    [openModal, router, startGame],
+    [openModal, startCareer],
   );
 
   if (!modality) return null;
@@ -194,11 +195,9 @@ export default function NewGame() {
           onChange={(event) => setSearchQuery(event.target.value)}
         />
 
-        {1 + 1 === 3 && (
-          <FormButton isActive={true} onClick={handleChangeTeamType}>
-            {teamType === "club" ? t("clubs") : t("nationalTeams")}
-          </FormButton>
-        )}
+        <FormButton isActive={true} onClick={handleChangeTeamType}>
+          {teamType === "club" ? t("clubs") : t("nationalTeams")}
+        </FormButton>
 
         <FormSelect
           value={region}
@@ -223,6 +222,58 @@ export default function NewGame() {
           </>
         )}
       </FiltersContainer>
+      {pendingNationalTeam && (
+        <dialog
+          ref={rosterChoiceDialogRef}
+          className={styles.rosterChoice}
+          aria-modal="true"
+          onCancel={(event) => {
+            event.preventDefault();
+            setPendingNationalTeam(null);
+          }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setPendingNationalTeam(null);
+            }
+          }}
+        >
+          <h2>{t("rosterChoiceTitle")}</h2>
+          <p>
+            {t("rosterChoiceDescription", { team: pendingNationalTeam.name })}
+          </p>
+          <div className={styles.rosterChoiceActions}>
+            <button
+              type="button"
+              className="outline-button"
+              onClick={() => setPendingNationalTeam(null)}
+            >
+              {t("cancel")}
+            </button>
+            <button
+              type="button"
+              className="outline-button"
+              onClick={() => {
+                const team = pendingNationalTeam;
+                setPendingNationalTeam(null);
+                void startCareer(team, "manual");
+              }}
+            >
+              {t("rosterChoiceManual")}
+            </button>
+            <button
+              type="button"
+              className="green-button"
+              onClick={() => {
+                const team = pendingNationalTeam;
+                setPendingNationalTeam(null);
+                void startCareer(team, "automatic");
+              }}
+            >
+              {t("rosterChoiceAutomatic")}
+            </button>
+          </div>
+        </dialog>
+      )}
       <div className={styles.grid}>
         {filteredTeams.map((team) => (
           <TeamCard key={team.id} team={team} onClick={handleTeamClick} />

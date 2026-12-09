@@ -490,7 +490,7 @@ const NATIONAL_TEAMS: RawTeamData[] = [
       masculine: 93,
       feminine: 82,
     },
-    money: richTeamPatch,
+    money: 2_000_000_000,
     type: "national",
     nationality: "BR",
     trophies: {
@@ -1910,7 +1910,7 @@ const CLUBS: RawTeamData[] = [
   ...UY_CLUBS,
 ];
 
-const RAWTEAMS: RawTeamData[] = CLUBS.map((team) => ({
+const RAWTEAMS: RawTeamData[] = [...NATIONAL_TEAMS, ...CLUBS].map((team) => ({
   ...team,
   uniformDesign:
     team.uniformDesign ?? getDefaultUniformDesign(team.nationality),

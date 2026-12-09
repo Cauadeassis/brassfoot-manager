@@ -6,7 +6,7 @@ import useUIStore from "../../../stores/useUIStore";
 import { getDefaultUniformDesign } from "../../../data/uniforms";
 import { getCompetitionName } from "../../../filters/labels";
 import { isContractActive } from "../../../gameEngine/contracts";
-import { Skill } from "../../../types/player";
+import { PlayerStatistics, Skill } from "../../../types/player";
 import { CompetitionId } from "../../../types/competition";
 import { formatMoney } from "../../../utils";
 import { PositionBadge, NationalityBadge, OverallBadge } from "../../badges";
@@ -91,7 +91,10 @@ export default function PlayerModal() {
         ? document.activeElement
         : null;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closePlayerModal();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closePlayerModal();
+      }
     };
     document.body.style.overflow = "hidden";
     closeButtonRef.current?.focus();
@@ -122,9 +125,11 @@ export default function PlayerModal() {
   const uniform =
     team?.uniformDesign ?? getDefaultUniformDesign(player.nationality);
   const position = player.position;
-  const historyEntries = Object.entries(player.history ?? {}).sort(
-    ([first], [second]) => second.localeCompare(first),
-  );
+  const historyEntries = Object.entries(player.history ?? {})
+    .filter(
+      (entry): entry is [string, PlayerStatistics] => entry[1] !== undefined,
+    )
+    .sort(([first], [second]) => second.localeCompare(first));
   const trophyEntries = Object.entries(player.trophies ?? {})
     .filter(([, years]) => years && years.length > 0)
     .sort(([first], [second]) => first.localeCompare(second));

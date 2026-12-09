@@ -1,0 +1,27 @@
+.convocationPage {
+  display: grid;
+  gap: 1.5rem;
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.playerList {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.emptyState {
+  padding: 1rem;
+  color: var(--dim-color);
+  text-align: center;
+  white-space: normal;
+}
+
+.readinessWarning {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--red);
+  color: var(--red);
+}

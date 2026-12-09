@@ -82,6 +82,29 @@ describe("Calendar Generator (calendar.ts)", () => {
     ).toBe(true);
   });
 
+  it("schedules teams with a shared player on different dates", () => {
+    const calendar = buildMasterCalendar({
+      season: 2026,
+      competitions: [
+        {
+          competitionId: "national",
+          matches: [[createMockMatch("N1", "N2", "national")]],
+        },
+        {
+          competitionId: "club",
+          matches: [[createMockMatch("C1", "C2", "club")]],
+        },
+      ],
+      teamPlayerIdsByTeam: {
+        N1: ["shared-player"],
+        C1: ["shared-player"],
+      },
+    });
+
+    expect(calendar).toHaveLength(2);
+    expect(calendar[0].date).not.toBe(calendar[1].date);
+  });
+
   it("deve lançar erro overlappingDates se for impossível terminar a temporada no ano", () => {
     const impossivelRounds = Array.from({ length: 200 }, () => [
       createMockMatch("T1", "T2", "worldClubs"),

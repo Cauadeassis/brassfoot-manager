@@ -1,12 +1,6 @@
 import { simulateShot, simulateCorner, calculateTotalShots } from "./simulator";
 import { GoalkeeperSkills } from "../../types/player";
-import {
-  MatchTeams,
-  ShotLog,
-  Match,
-  MatchEvent,
-  MatchTeamsNumbers,
-} from "../../types/match";
+import { MatchTeams, ShotLog, MatchTeamsNumbers } from "../../types/match";
 import { PlayStyle } from "../../types/team";
 import { Player } from "../../types/player";
 import { Team } from "../../types/team";
@@ -18,8 +12,6 @@ import {
   CORNER_TAKERS,
 } from "../generators/positions";
 import { getTeamTakers } from "./state";
-import MatchEngine from "./MatchEngine";
-import { GameState } from "../../types/state";
 import { getGoalkeeper, getStarters } from "../team";
 
 interface ProcessTeamShotsProps {
@@ -278,66 +270,5 @@ function simulateTeamOpportunities({
   });
 }
 
-export interface CPUMatchResult {
-  matchId: string;
-  homeGoals: number;
-  awayGoals: number;
-  events: MatchEvent[];
-}
-
-export interface SimulateCPUMatchesProps extends Pick<
-  GameState,
-  "teams" | "players"
-> {
-  pendingMatches: Match[];
-}
-
-interface SimulateBackgroundMatchProps extends MatchTeams {
-  match: Match;
-  playersMap: Record<string, Player>;
-}
-
-function simulateBackgroundMatch({
-  match,
-  homeTeam,
-  awayTeam,
-  playersMap,
-}: SimulateBackgroundMatchProps): CPUMatchResult {
-  const engine = new MatchEngine(
-    homeTeam,
-    awayTeam,
-    playersMap,
-    undefined,
-    match.id,
-  );
-  const summary = engine.simulateBackground();
-  return {
-    matchId: match.id,
-    homeGoals: summary.homeGoals,
-    awayGoals: summary.awayGoals,
-    events: summary.events,
-  };
-}
-
-export function simulateCPUMatches({
-  pendingMatches,
-  teams,
-  players,
-}: SimulateCPUMatchesProps): CPUMatchResult[] {
-  const results: CPUMatchResult[] = [];
-  for (const match of pendingMatches) {
-    if (match.simulated) continue;
-    const homeTeam = teams[match.homeTeamId];
-    const awayTeam = teams[match.awayTeamId];
-    if (homeTeam && awayTeam) {
-      const result = simulateBackgroundMatch({
-        match,
-        homeTeam,
-        awayTeam,
-        playersMap: players,
-      });
-      results.push(result);
-    }
-  }
-  return results;
-}
+export { simulateCPUMatches } from "./cpuMatches";
+export type { CPUMatchResult, SimulateCPUMatchesProps } from "./cpuMatches";

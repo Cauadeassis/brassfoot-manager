@@ -18,6 +18,24 @@ export default function SaveSynchronizer() {
     let saveQueue = Promise.resolve();
     let hasShownError = false;
 
+    const enqueueAutosave = (gameState: ReturnType<typeof getGameSnapshot>) => {
+      saveQueue = saveQueue
+        .then(() => saveAutosave(gameState))
+        .then(() => {
+          hasShownError = false;
+        })
+        .catch((error: unknown) => {
+          console.error("Não foi possível salvar automaticamente.", error);
+          if (!hasShownError) {
+            toast({
+              messageKey: "saveProgressError",
+              type: "error",
+            });
+            hasShownError = true;
+          }
+        });
+    };
+
     const synchronize = async () => {
       try {
         await migrateLegacySave();
@@ -30,31 +48,20 @@ export default function SaveSynchronizer() {
           }
         }
 
-        unsubscribe = useGameStore.subscribe((store) => {
+        unsubscribe = useGameStore.subscribe((store, previousStore) => {
           if (!store.userTeamId) return;
           if (timeout) clearTimeout(timeout);
 
-          timeout = setTimeout(() => {
-            const gameState = getGameSnapshot(store);
-            saveQueue = saveQueue
-              .then(() => saveAutosave(gameState))
-              .then(() => {
-                hasShownError = false;
-              })
-              .catch((error: unknown) => {
-                console.error(
-                  "Não foi possível salvar automaticamente.",
-                  error,
-                );
-                if (!hasShownError) {
-                  toast({
-                    messageKey: "saveProgressError",
-                    type: "error",
-                  });
-                  hasShownError = true;
-                }
-              });
-          }, 500);
+          const gameState = getGameSnapshot(store);
+          const progressed =
+            store.currentDate !== previousStore.currentDate ||
+            store.results !== previousStore.results;
+
+          if (progressed) {
+            enqueueAutosave(gameState);
+          } else {
+            timeout = setTimeout(() => enqueueAutosave(gameState), 500);
+          }
         });
       } catch (error) {
         console.error("Não foi possível inicializar os saves.", error);

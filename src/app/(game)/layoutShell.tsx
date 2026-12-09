@@ -5,12 +5,13 @@ import { useState, useEffect } from "react";
 import MenuModal from "../../components/modals/menu";
 import styles from "./game.module.css";
 import MatchModal from "../../components/modals/match";
-import ScoutModal from "../../components/modals/scout";
+import TeamModal from "../../components/modals/team";
 import PlayerModal from "../../components/modals/player";
 import Toast from "../../components/toast";
 import { useIsMobile } from "../../hooks";
 import TopBar from "./_components/topBar";
 import { useTranslations } from "next-intl";
+import useUIStore from "../../stores/useUIStore";
 
 export default function GameLayoutShell({
   children,
@@ -23,6 +24,30 @@ export default function GameLayoutShell({
 
   useEffect(() => {
     setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+
+      const state = useUIStore.getState();
+      if (
+        state.isSettingsModalOpen ||
+        state.isMenuModalOpen ||
+        state.isCardModalOpen ||
+        state.activeMatch ||
+        state.activeTeamId ||
+        state.activePlayerId
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      state.openSettingsModal();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
   if (!hydrated) {
@@ -45,7 +70,7 @@ export default function GameLayoutShell({
 
       <Toast />
       <MatchModal />
-      <ScoutModal />
+      <TeamModal />
       <MenuModal />
       <PlayerModal />
     </section>

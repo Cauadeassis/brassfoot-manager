@@ -27,6 +27,31 @@ interface GetSquadProps {
   modality?: Modality;
 }
 
+export const MIN_MATCH_PLAYERS = 7;
+
+export type MatchLineupIssue = "insufficientPlayers" | "missingGoalkeeper";
+
+export function getMatchLineupIssue({
+  team,
+  playersMap,
+}: GetSquadProps): MatchLineupIssue | null {
+  const starters = getStarters({ team, playersMap });
+  if (starters.length < MIN_MATCH_PLAYERS) return "insufficientPlayers";
+
+  const hasStartingGoalkeeper = team.squad.starterIds.some(
+    (id) => playersMap[id]?.position === "GK",
+  );
+  const hasAvailableGoalkeeper = team.squad.playerIds.some((id) => {
+    const player = playersMap[id];
+    return player?.position === "GK" && !player.injury;
+  });
+  if (!hasStartingGoalkeeper || !hasAvailableGoalkeeper) {
+    return "missingGoalkeeper";
+  }
+
+  return null;
+}
+
 interface GetTeamDescriptionProps {
   type: TeamType;
   region: Region;
@@ -72,7 +97,8 @@ export const getTeamStats = ({
 
       return matchesSeason && matchesCompetition;
     })
-    .map(([, stats]) => stats);
+    .map(([, stats]) => stats)
+    .filter((stats): stats is TeamStatistics => stats !== undefined);
 
   return filteredStats.reduce<TeamStatistics>(
     (acc, curr) => ({

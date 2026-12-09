@@ -7,7 +7,7 @@ import {
 } from "../types/state";
 import { Match, MatchEvent } from "../types/match";
 import { Modality, Team } from "../types/team";
-import { ManualSaveSlot } from "./saveRepository";
+import { ManualSaveSlot, SaveSlotId } from "./saveRepository";
 
 export interface LoadStateProps {
   state: GameState;
@@ -47,7 +47,7 @@ export interface FinishMatchProps {
 
 export interface GameActions {
   loadState: (props: LoadStateProps) => void;
-  loadSave: (slotId: "autosave" | ManualSaveSlot) => Promise<boolean>;
+  loadSave: (slotId: SaveSlotId) => Promise<boolean>;
   saveManual: (props: SaveManualProps) => Promise<void>;
   deleteManualSave: (slotId: ManualSaveSlot) => Promise<void>;
   setModality: (props: SetModalityProps) => void;
@@ -57,7 +57,17 @@ export interface GameActions {
   changeTactics: (props: ChangeTacticsProps) => void;
   getNextMatch: () => Match;
   startSeason: () => void;
+  callUpPlayer: (playerId: string) => CallUpPlayerResult;
+  releaseNationalPlayer: (playerId: string) => boolean;
 }
+
+export type CallUpPlayerResult =
+  | "called-up"
+  | "missing-player"
+  | "not-national-team"
+  | "wrong-nationality"
+  | "already-called-up"
+  | "squad-full";
 
 export interface CalendarActions {
   advanceDay: () => void;

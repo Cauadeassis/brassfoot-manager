@@ -52,11 +52,17 @@
   "settings": {
     "title": "Settings",
     "language": "Language",
-    "close": "Close settings"
+    "close": "Close settings",
+    "exitGame": "Exit",
+    "nationalRosterPreference": "National team roster",
+    "nationalRosterNotChosen": "Ask on first national career",
+    "automaticNationalRoster": "Automatically call up the best players",
+    "manualNationalRoster": "Build the squad from scratch",
+    "nationalRosterHelp": "Applies to new national team careers; it does not change the current save."
   },
   "saves": {
     "title": "Manage saves",
-    "description": "Autosave is updated automatically. Manual slots are kept until you overwrite or delete them.",
+    "description": "Autosave overwrites Slot 1 after every in-game day or match. Slots 2–5 are for manual saves.",
     "loading": "Loading saves...",
     "accessError": "Could not access saves in this browser.",
     "listError": "Could not load the save list.",
@@ -72,13 +78,11 @@
     "emptySlot": "Empty slot",
     "emptySlotDescription": "Save your career here to create a restore point.",
     "autoSave": "Autosave",
-    "autoSaveLabel": "Updated automatically",
-    "noAutoSave": "No autosave available",
-    "autoSaveDescription": "An autosave will be created when a career is in progress.",
-    "manualSaves": "Manual saves",
+    "autoSaveLabel": "Slot 1 · Updated automatically",
+    "autoSaveDescription": "An autosave will be created in this slot when a career is in progress.",
     "loadCareerToSave": "Load a career to save to a manual slot.",
     "pageTitle": "Manage saves",
-    "savedSlots": "Manual saves"
+    "savedSlots": "Save slots"
   },
   "newGame": {
     "description": "Set your filters and choose a team to start your career",
@@ -90,7 +94,12 @@
     "feminine": "Women's",
     "clubs": "Clubs",
     "nationalTeams": "National teams",
-    "division": "Division {division}"
+    "division": "Division {division}",
+    "rosterChoiceTitle": "Start with a squad or build one from scratch?",
+    "rosterChoiceDescription": "You can change this preference in Settings.",
+    "rosterChoiceAutomatic": "Start with a squad",
+    "rosterChoiceManual": "Build from scratch",
+    "cancel": "Cancel"
   },
   "filters": {
     "selectCompetition": "Select competition",
@@ -184,6 +193,9 @@
   },
   "matchesPage": {
     "loading": "Loading competition calendar...",
+    "noCalendar": "There are no matches scheduled for this season.",
+    "noCareer": "No career is loaded.",
+    "backToHome": "Return to home",
     "noCompetition": "No competition selected",
     "selectCompetition": "Please select a competition.",
     "title": "Matches",
@@ -192,6 +204,8 @@
   "squad": {
     "title": "Squad",
     "loading": "Loading club squad...",
+    "noCareer": "No career is loaded.",
+    "backToHome": "Return to home",
     "searchPlayer": "Search players...",
     "noPlayers": "No players found with these filters.",
     "playerCount": "{count, plural, =0 {0 players} one {# player} other {# players}} {category}"
@@ -201,6 +215,8 @@
     "selectOne": "Please select a competition.",
     "selectFromMenu": "Select a competition from the top menu to see its details.",
     "classifications": "Standings",
+    "groupStandings": "Group stage",
+    "groupName": "Group {name}",
     "noTeams": "No teams are registered in this division.",
     "team": "Team",
     "goalsFor": "GF",
@@ -214,10 +230,12 @@
     "roundOf16": "Round of 16",
     "quarterFinal": "Quarter-final",
     "semiFinal": "Semi-final",
-    "final": "Final"
+    "final": "Final",
+    "penaltyGoals": "P{score}"
   },
   "game": {
     "clubSection": "Club",
+    "nationalTeamSection": "National team",
     "worldSection": "World",
     "competitionSection": "Competition",
     "navigation": "Navigation",
@@ -226,6 +244,7 @@
     "switchCompetition": "Switch competition",
     "dashboard": "Dashboard",
     "squad": "Squad",
+    "convocation": "Call-ups",
     "lineup": "Lineup",
     "calendar": "Calendar",
     "transfers": "Transfers",
@@ -239,6 +258,8 @@
     "loadingTactics": "Loading tactics manager...",
     "loadingCalendar": "Loading competition calendar...",
     "simulateError": "An unexpected error occurred while simulating the match.",
+    "insufficientPlayers": "At least 7 available players are required to start the match.",
+    "matchGoalkeeperRequired": "The lineup must include an available goalkeeper.",
     "suspension": "A player has been suspended. Check the squad status.",
     "advanceError": "Could not advance the day.",
     "playMatch": "Play match",
@@ -248,7 +269,7 @@
     "injuryDetails": "Injury: {player} — {severity}. Check the squad status.",
     "overall": "Overall",
     "leaguePosition": "Position ({competition})",
-    "finances": "Finances",
+    "finances": "Balances",
     "expenses": "Expenses",
     "monthlyPayroll": "Monthly payroll",
     "club": "Club",
@@ -257,7 +278,7 @@
     "lastMatches": "Recent matches",
     "noMatch": "No match",
     "pending": "Pending",
-    "analyzeOpponent": "View opponent",
+    "viewTeam": "View team details",
     "freeAgent": "Free agent",
     "nationalLeague": "National League",
     "upcomingMatches": "Upcoming Matches",
@@ -266,8 +287,25 @@
     "noResults": "No results yet.",
     "closeNavigation": "Close navigation menu"
   },
+  "convocation": {
+    "title": "National team call-ups",
+    "playerCount": "{count}/26 called up",
+    "searchPlayer": "Search players...",
+    "position": "Position",
+    "club": "Current club",
+    "callUp": "Call up",
+    "release": "Release",
+    "available": "Available players",
+    "selected": "Called-up players",
+    "noCandidates": "No eligible players found.",
+    "maximumReached": "The squad already has 26 players.",
+    "nationalPlayersOnly": "Only players of this national team's nationality can be called up.",
+    "minimumPlayers": "At least 7 available players are required to start a match.",
+    "goalkeeperRequired": "The lineup must include an available goalkeeper."
+  },
   "match": {
     "finalWhistle": "Full time — {status}",
+    "penaltyShootout": "Decided on penalties: {home}–{away}",
     "accelerate": "Speed up",
     "skipHalfTime": "Skip half-time",
     "close": "Close",
@@ -371,17 +409,18 @@
   "matchRow": {
     "home": "HOME",
     "away": "AWAY",
-    "analyze": "Analyze {name}",
     "round": "ROUND {round}",
     "groupRound": "GROUPS - ROUND {round}",
     "final": "Final",
     "semiFinal": "Semi-final",
     "quarterFinal": "Quarter-final",
     "roundOf16": "Round of 16",
-    "roundOf32": "Round of 32"
+    "roundOf32": "Round of 32",
+    "penaltyShootout": "Pens {home}–{away}"
   },
   "topScorers": {
     "title": "Top Scorers",
+    "freeAgent": "FREE",
     "all": "Overall",
     "allCompetitions": "All Competitions",
     "unknownCompetition": "Unknown competition",
@@ -451,16 +490,28 @@
     "defeat": "Defeat",
     "noMatch": "No match"
   },
-  "scout": {
-    "close": "Close scouting report",
+  "team": {
+    "close": "Close team details",
     "nationalLeague": "National League",
-    "noPosition": "Unranked ({competition})",
-    "position": "Position {position} ({competition})",
-    "ranking": "Ranking",
-    "rankingPoints": "Ranking points",
-    "lastMatches": "Recent matches"
+    "unranked": "Unranked in {competition}",
+    "leaguePosition": "Position {position} in {competition}",
+    "overall": "Overall",
+    "recentMatches": "Recent matches",
+    "noMatches": "No matches played yet.",
+    "unknownTeam": "Unknown team",
+    "finances": "Finances",
+    "netWorth": "Balance",
+    "monthlyExpenses": "Monthly expenses",
+    "monthlyPayroll": "Monthly payroll",
+    "trophies": "Trophies",
+    "noTrophies": "This team has not won any titles yet.",
+    "unknownCompetition": "Unknown competition",
+    "reserves": "Reserves ({count})",
+    "noReserves": "No reserve players are currently available in this squad.",
+    "viewPlayer": "View {name}'s details"
   },
   "toast": {
+    "careerStartError": "Could not start the career. Please try again.",
     "saveProgressError": "Could not save progress.",
     "saveAccessError": "Could not access saves in this browser.",
     "marketOfferExpired": "The offer has expired.",

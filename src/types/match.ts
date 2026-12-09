@@ -25,6 +25,10 @@ export interface Match {
   competitionId: CompetitionId;
   date: string;
   round: number;
+  stage?: "group" | "knockout";
+  groupId?: string;
+  isFinal?: boolean;
+  penaltyShootout?: MatchTeamsNumbers;
   goals: MatchTeamsNumbers;
   homeTeamId: string;
   awayTeamId: string;

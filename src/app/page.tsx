@@ -7,6 +7,7 @@ import { getMostRecentSave, listSaves } from "../stores/saveRepository";
 import useGameStore from "../stores/useGameStore";
 import useUIStore from "../stores/useUIStore";
 import { toast } from "../stores/useToastStore";
+import { grantGameSession } from "../gameSession";
 import styles from "./home.module.css";
 
 type SaveAvailability = "loading" | "available" | "empty" | "error";
@@ -49,6 +50,7 @@ export default function HomePage() {
         setSaveAvailability("empty");
         return;
       }
+      grantGameSession();
       router.push("/dashboard");
     } catch (error) {
       console.error(t("continueError"), error);

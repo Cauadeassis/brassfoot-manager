@@ -21,6 +21,7 @@ import {
 import getPositionsData from "../../../gameEngine/generators/positions";
 import SectionHeader from "../_components/sectionHeader";
 import useFiltersStore, {
+  ScorerSortKey,
   TransferPlayerSortKey,
 } from "../../../stores/useFilterStore";
 import { Nationality } from "../../../data/nationalities";
@@ -34,6 +35,12 @@ import { useLocale, useTranslations } from "next-intl";
 import type { AppLocale } from "../../../i18n/locale";
 import { formatMoney } from "../../../utils";
 export type LayoutMode = "card" | "compact" | "desktop";
+
+function isTransferSortKey(
+  key: TransferPlayerSortKey | ScorerSortKey,
+): key is TransferPlayerSortKey {
+  return key === "overall" || key === "age" || key === "value";
+}
 
 function formatDate(date: string, locale: string): string {
   const [year, month, day] = date.split("-").map(Number);
@@ -65,8 +72,12 @@ export default function Transfers() {
   const transferWindowOpen = isTransferWindowOpen(currentDate);
   const transferWindowEnd = getTransferWindowEnd(currentDate);
   useEffect(() => {
+    if (userTeam?.type === "national") {
+      router.replace("/convocation");
+      return;
+    }
     if (!transferWindowOpen) router.replace("/dashboard");
-  }, [router, transferWindowOpen]);
+  }, [router, transferWindowOpen, userTeam?.type]);
   const canAffordPlayer = (player: MarketPlayer) => {
     if (userTeam?.type !== "club") return false;
     if (!player.originTeam) return true;
@@ -108,7 +119,7 @@ export default function Transfers() {
 
   const filteredPlayers = useMemo(() => {
     if (!userTeam || !playersDict) return [];
-    const availablePlayers: any[] = [];
+    const availablePlayers: MarketPlayer[] = [];
     const queryLower = searchQuery.toLowerCase();
     const isClubUser = userTeam.type === "club";
 
@@ -144,10 +155,11 @@ export default function Transfers() {
         }
       }
     }
-    if (sortConfig && sortConfig.key) {
+    if (sortConfig && isTransferSortKey(sortConfig.key)) {
+      const sortKey = sortConfig.key;
       availablePlayers.sort((a, b) => {
-        const valA = a[sortConfig.key] || 0;
-        const valB = b[sortConfig.key] || 0;
+        const valA = a[sortKey];
+        const valB = b[sortKey];
 
         if (sortConfig.direction === "asc") {
           return valA - valB;
