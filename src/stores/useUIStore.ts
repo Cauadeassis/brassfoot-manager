@@ -38,6 +38,13 @@ interface SettingsModal {
   closeSettingsModal: () => void;
 }
 
+interface SavesModal {
+  isSavesModalOpen: boolean;
+  savesModalMode: "browse" | "manual";
+  openSavesModal: (mode?: "browse" | "manual") => void;
+  closeSavesModal: () => void;
+}
+
 interface TeamModal {
   activeTeamId: string | null;
   openTeamModal: (teamId: string) => void;
@@ -56,6 +63,7 @@ interface UIState
     CardModal,
     MenuModal,
     SettingsModal,
+    SavesModal,
     TeamModal,
     PlayerModal {
   closeAllModals: () => void;
@@ -67,6 +75,8 @@ const initialState = {
   cardModalData: null,
   isMenuModalOpen: false,
   isSettingsModalOpen: false,
+  isSavesModalOpen: false,
+  savesModalMode: "browse" as const,
   activeTeamId: null,
   activePlayerId: null,
 };
@@ -81,6 +91,10 @@ const useUIStore = create<UIState>((set) => ({
   closeMenuModal: () => set({ isMenuModalOpen: false }),
   openSettingsModal: () => set({ isSettingsModalOpen: true }),
   closeSettingsModal: () => set({ isSettingsModalOpen: false }),
+  openSavesModal: (mode = "browse") =>
+    set({ isSavesModalOpen: true, savesModalMode: mode }),
+  closeSavesModal: () =>
+    set({ isSavesModalOpen: false, savesModalMode: "browse" }),
   openTeamModal: (teamId) => set({ activeTeamId: teamId }),
   closeTeamModal: () => set({ activeTeamId: null }),
   openPlayerModal: (playerId) => set({ activePlayerId: playerId }),

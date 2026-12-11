@@ -69,6 +69,8 @@ export interface CalendarDay {
 }
 
 export interface GameState {
+  careerId: string;
+  playTimeSeconds: number;
   currentDate: string;
   modality: Modality;
   season: number;

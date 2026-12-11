@@ -7,6 +7,7 @@ import CardModal from "../components/modals/card";
 import SaveSynchronizer from "../components/saveSynchronizer";
 import Toast from "../components/toast";
 import SettingsModal from "../components/modals/settings";
+import SavesModal from "../components/modals/saves";
 const oswald = Oswald({ subsets: ["latin"], variable: "--font-oswald" });
 const ibmPlexMono = IBM_Plex_Mono({
   weight: ["400", "500"],
@@ -46,6 +47,7 @@ export default async function RootLayout({
           {children}
           <CardModal />
           <SettingsModal />
+          <SavesModal />
           <Toast />
         </NextIntlClientProvider>
       </body>

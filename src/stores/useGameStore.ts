@@ -18,6 +18,7 @@ import {
   getSave,
   saveAutosave,
   saveManual as writeManualSave,
+  overwriteManualSave as replaceManualSave,
 } from "./saveRepository";
 import { getGameSnapshot } from "./gameSnapshot";
 import type {
@@ -30,6 +31,8 @@ import type {
 } from "./types";
 
 const initialGameState: GameState = {
+  careerId: "",
+  playTimeSeconds: 0,
   currentDate: "2026-01-01",
   modality: "masculine",
   season: 2026,
@@ -66,6 +69,8 @@ function normalizeGameState(savedState: unknown): GameState {
   return {
     ...initialGameState,
     ...gameState,
+    careerId: gameState.careerId ?? crypto.randomUUID(),
+    playTimeSeconds: gameState.playTimeSeconds ?? 0,
     players,
     payrollSalaryDays: gameState.payrollSalaryDays ?? {},
     competitionHistory: gameState.competitionHistory ?? {},
@@ -86,16 +91,22 @@ const useGameStore = create<GameStore>()(
       loadSave: async (slotId) => {
         const save = await getSave(slotId);
         if (!save) return false;
-        await saveAutosave(save.gameState);
         set(() => normalizeGameState(save.gameState));
         return true;
       },
-      saveManual: async ({ slotId, name }) => {
-        await writeManualSave(slotId, getGameSnapshot(get()), name);
+      saveManual: async ({ name }) => {
+        return writeManualSave(getGameSnapshot(get()), name);
+      },
+      overwriteManualSave: async (saveId) => {
+        return replaceManualSave(saveId, getGameSnapshot(get()));
       },
       deleteManualSave: async (slotId) => {
         await removeManualSave(slotId);
       },
+      tickPlayTime: () =>
+        set((state) => {
+          state.playTimeSeconds += 1;
+        }),
       setModality: ({ modality }) =>
         set((state) => {
           state.modality = modality;

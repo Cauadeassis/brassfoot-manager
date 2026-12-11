@@ -32,6 +32,8 @@ const createMatch = (
 });
 
 const createGameState = (matches: Match[]): GameState => ({
+  careerId: "career-1",
+  playTimeSeconds: 0,
   currentDate: "2026-01-01",
   modality: "masculine",
   season: 2026,

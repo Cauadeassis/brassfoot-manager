@@ -33,6 +33,7 @@ export default function SettingsModal() {
   const t = useTranslations("settings");
   const isOpen = useUIStore((state) => state.isSettingsModalOpen);
   const closeSettingsModal = useUIStore((state) => state.closeSettingsModal);
+  const openSavesModal = useUIStore((state) => state.openSavesModal);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [rosterPreference, setRosterPreference] =
     useState<NationalRosterPreference | null>(null);
@@ -68,6 +69,11 @@ export default function SettingsModal() {
     closeSettingsModal();
     revokeGameSession();
     router.replace("/");
+  }
+
+  function handleOpenSaves() {
+    closeSettingsModal();
+    openSavesModal("manual");
   }
 
   return (
@@ -127,6 +133,13 @@ export default function SettingsModal() {
       </div>
       {isGameScreen && (
         <footer className={styles.actions}>
+          <button
+            type="button"
+            className="green-button"
+            onClick={handleOpenSaves}
+          >
+            {t("saveManual")}
+          </button>
           <button
             type="button"
             className="outline-button"

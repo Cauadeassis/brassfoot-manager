@@ -1,15 +1,12 @@
 import "fake-indexeddb/auto";
 import Dexie from "dexie";
-import {
-  AUTOSAVE_SLOT_ID,
-  closeSaveDatabase,
-  getSave,
-  listSaves,
-} from "../stores/saveRepository";
+import { closeSaveDatabase, listSaves } from "../stores/saveRepository";
 import { GameState } from "../types/state";
 
 const createGameState = (season: number): GameState =>
   ({
+    careerId: "migrated-career",
+    playTimeSeconds: 0,
     currentDate: `${season}-01-01`,
     modality: "masculine",
     season,
@@ -34,7 +31,7 @@ describe("save database migration", () => {
     await closeSaveDatabase();
   });
 
-  it("moves the old autosave into Slot 1 and replaces its old manual save", async () => {
+  it("moves legacy slot saves into career-bound records", async () => {
     const oldDatabase = new Dexie("futebol-de-bolso-saves");
     oldDatabase.version(1).stores({
       saves: "slotId, kind, updatedAt",
@@ -69,12 +66,36 @@ describe("save database migration", () => {
     ]);
     oldDatabase.close();
 
-    const migratedAutosave = await getSave(AUTOSAVE_SLOT_ID);
+    const originalWindow = globalThis.window;
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: {
+        localStorage: {
+          getItem: () => null,
+          removeItem: () => undefined,
+        },
+      },
+    });
+
     const saves = await listSaves();
 
-    expect(migratedAutosave?.season).toBe(2027);
-    expect(migratedAutosave?.kind).toBe("autosave");
-    expect(saves).toHaveLength(1);
-    expect(saves[0].slotId).toBe(AUTOSAVE_SLOT_ID);
+    expect(saves).toHaveLength(2);
+    expect(saves.every((save) => save.careerId === "migrated-career")).toBe(
+      true,
+    );
+    expect(saves.some((save) => save.kind === "autosave")).toBe(true);
+    expect(saves.some((save) => save.kind === "manual")).toBe(true);
+    expect(
+      saves.every((save) => save.gameState.careerId === "migrated-career"),
+    ).toBe(true);
+
+    if (originalWindow) {
+      Object.defineProperty(globalThis, "window", {
+        configurable: true,
+        value: originalWindow,
+      });
+    } else {
+      Reflect.deleteProperty(globalThis, "window");
+    }
   });
 });

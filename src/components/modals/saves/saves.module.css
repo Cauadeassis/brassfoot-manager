@@ -1,0 +1,205 @@
+.modal {
+  width: min(760px, calc(100% - 2rem));
+  max-height: calc(100vh - 3rem);
+  margin: auto;
+  padding: 1.25rem;
+  overflow-y: auto;
+  color: var(--text-main);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 18px 54px rgb(0 0 0 / 35%);
+
+  &::backdrop {
+    background: rgb(0 0 0 / 68%);
+  }
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+
+  h2 {
+    font-family: var(--font-head);
+    font-size: 1.5rem;
+  }
+}
+
+.eyebrow {
+  margin-bottom: 0.25rem;
+  color: var(--green);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.closeButton {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  font-size: 1.5rem;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.careerList {
+  display: grid;
+  gap: 1rem;
+  padding-top: 1rem;
+}
+
+.careerCard {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--yellow);
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+
+    h3 {
+      font-family: var(--font-head);
+      font-size: 1.125rem;
+      font-weight: 400;
+    }
+
+    span {
+      color: var(--dim-color);
+      font-family: var(--font-mono);
+      font-size: 0.6875rem;
+      text-transform: uppercase;
+    }
+  }
+}
+
+.saveList {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+}
+
+.nameInput {
+  width: min(100%, 22rem);
+  padding: 0.45rem 0.55rem;
+  color: var(--text-main);
+  background: var(--bg-card);
+  border: 1px solid var(--yellow);
+  font: inherit;
+}
+
+.saveRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem;
+  background: var(--bg-card2);
+
+  > div:first-child {
+    display: grid;
+    gap: 0.25rem;
+
+    span {
+      color: var(--dim-color);
+      font-size: 0.8125rem;
+    }
+  }
+}
+
+.saveActions {
+  display: flex;
+  gap: 0.5rem;
+
+  button {
+    min-height: 36px;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.625rem;
+  }
+}
+
+.createCard {
+  display: grid;
+  place-items: center;
+  gap: 0.35rem;
+  min-height: 112px;
+  margin: 0;
+  color: var(--text-main);
+  background: transparent;
+  border: 1px dashed var(--yellow);
+  cursor: pointer;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  > span {
+    color: var(--yellow);
+    font-size: 2rem;
+    line-height: 1;
+  }
+
+  small {
+    color: var(--dim-color);
+  }
+}
+
+.overwriteCard {
+  display: grid;
+  place-items: center;
+  gap: 0.35rem;
+  padding: 1rem;
+  margin: 0 0 1rem;
+  color: var(--text-main);
+  background: var(--bg-card2);
+  border: 1px solid var(--yellow);
+  cursor: pointer;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  small {
+    color: var(--dim-color);
+  }
+}
+
+.feedback,
+.errorState {
+  margin: 1.5rem 0 0;
+  color: var(--dim-color);
+  text-align: center;
+}
+
+.errorState {
+  color: var(--red);
+}
+
+@media (max-width: 560px) {
+  .saveRow {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .saveActions {
+    justify-content: flex-end;
+  }
+
+  .manualActions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

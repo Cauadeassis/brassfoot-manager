@@ -8,6 +8,8 @@ import { Team } from "../types/team";
 
 const createState = (): GameState =>
   ({
+    careerId: "career-1",
+    playTimeSeconds: 0,
     currentDate: "2026-01-01",
     players: {
       player: {

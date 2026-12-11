@@ -75,6 +75,13 @@ describe("advanceUntilEventOrMatch", () => {
     });
   });
 
+  it("increments active play time by one second", () => {
+    expect(useGameStore.getState().playTimeSeconds).toBe(0);
+    useGameStore.getState().tickPlayTime();
+    useGameStore.getState().tickPlayTime();
+    expect(useGameStore.getState().playTimeSeconds).toBe(2);
+  });
+
   it("avança os dias até a data da próxima partida", () => {
     const result = useGameStore.getState().advanceUntilEventOrMatch();
 

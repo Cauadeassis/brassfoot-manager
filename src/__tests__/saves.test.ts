@@ -2,20 +2,26 @@ import "fake-indexeddb/auto";
 import {
   closeSaveDatabase,
   deleteManualSave,
-  getMostRecentSave,
+  getCareerCount,
   getSave,
   listSaves,
-  AUTOSAVE_SLOT_ID,
-  MANUAL_SAVE_SLOTS,
+  MAX_CAREERS,
   migrateLegacySave,
   saveAutosave,
   saveManual,
+  overwriteManualSave,
+  updateManualSaveName,
 } from "../stores/saveRepository";
 import { GameState } from "../types/state";
-import { ManualSaveSlot } from "../stores/saveRepository";
 
-const createGameState = (season: number): GameState =>
+const createGameState = (
+  careerId: string,
+  season: number,
+  teamName = "Team One",
+): GameState =>
   ({
+    careerId,
+    playTimeSeconds: 125,
     currentDate: `${season}-01-01`,
     modality: "masculine",
     season,
@@ -25,7 +31,7 @@ const createGameState = (season: number): GameState =>
     teams: {
       "team-1": {
         id: "team-1",
-        name: "Team One",
+        name: teamName,
       },
     },
     payrollSalaryDays: {},
@@ -37,19 +43,32 @@ const createGameState = (season: number): GameState =>
 
 describe("game save repository", () => {
   beforeEach(async () => {
-    await Promise.all(MANUAL_SAVE_SLOTS.map((slot) => deleteManualSave(slot)));
+    const saves = await listSaves();
+    await Promise.all(
+      saves
+        .filter((save) => save.kind === "manual")
+        .map((save) => deleteManualSave(save.id)),
+    );
   });
 
   afterAll(async () => {
-    await Promise.all(MANUAL_SAVE_SLOTS.map((slot) => deleteManualSave(slot)));
+    const saves = await listSaves();
+    await Promise.all(
+      saves
+        .filter((save) => save.kind === "manual")
+        .map((save) => deleteManualSave(save.id)),
+    );
     await closeSaveDatabase();
   });
 
-  it("migrates the previous localStorage save into autosave", async () => {
+  it("migrates the previous localStorage save into an autosave", async () => {
     const values = new Map([
       [
         "game-save",
-        JSON.stringify({ state: createGameState(2025), version: 3 }),
+        JSON.stringify({
+          state: createGameState("legacy-career", 2025),
+          version: 3,
+        }),
       ],
     ]);
     const originalWindow = globalThis.window;
@@ -66,7 +85,7 @@ describe("game save repository", () => {
     try {
       await migrateLegacySave();
 
-      expect((await getSave(AUTOSAVE_SLOT_ID))?.season).toBe(2025);
+      expect((await getSave("autosave-legacy-career"))?.season).toBe(2025);
       expect(values.has("game-save")).toBe(false);
     } finally {
       if (originalWindow) {
@@ -80,55 +99,93 @@ describe("game save repository", () => {
     }
   });
 
-  it("uses one of five slots for autosave and the other four for manual saves", async () => {
-    await Promise.all(
-      MANUAL_SAVE_SLOTS.map((slot, index) =>
-        saveManual(slot, createGameState(2026 + index)),
-      ),
-    );
-    await saveAutosave(createGameState(2030));
+  it("keeps one autosave per career and preserves manual saves", async () => {
+    await saveAutosave(createGameState("career-a", 2026));
+    await saveManual(createGameState("career-a", 2026), "Before final");
+    await saveAutosave(createGameState("career-b", 2027));
 
     const saves = await listSaves();
-    const manualSaves = saves.filter((save) => save.kind === "manual");
+    const careerA = saves.filter((save) => save.careerId === "career-a");
 
-    expect(manualSaves).toHaveLength(4);
-    expect(saves).toHaveLength(5);
-    expect(
-      await Promise.all(
-        MANUAL_SAVE_SLOTS.map((slot) =>
-          getSave(slot).then((save) => save?.slotId),
-        ),
-      ),
-    ).toEqual(MANUAL_SAVE_SLOTS);
-    expect((await getSave(AUTOSAVE_SLOT_ID))?.kind).toBe("autosave");
+    expect(careerA.filter((save) => save.kind === "autosave")).toHaveLength(1);
+    expect(careerA.filter((save) => save.kind === "manual")).toHaveLength(1);
+    expect(await getCareerCount()).toBeGreaterThanOrEqual(2);
+    expect(careerA[0].playTimeSeconds).toBe(125);
+    expect(careerA[0].storageSizeBytes).toBeGreaterThan(0);
   });
 
-  it("overwrites the reserved first slot and prefers it for continue", async () => {
-    await saveManual("manual-2", createGameState(2026), "Career backup");
-    await saveAutosave(createGameState(2027));
+  it("overwrites only the autosave for the selected career", async () => {
+    await saveAutosave(createGameState("career-a", 2026));
+    await saveAutosave(createGameState("career-b", 2027));
+    await saveAutosave(createGameState("career-a", 2028));
 
-    const mostRecentSave = await getMostRecentSave();
+    expect((await getSave("autosave-career-a"))?.season).toBe(2028);
+    expect((await getSave("autosave-career-b"))?.season).toBe(2027);
+  });
 
-    expect(mostRecentSave?.slotId).toBe(AUTOSAVE_SLOT_ID);
-    expect(mostRecentSave?.season).toBe(2027);
-    expect((await getSave("manual-2"))?.name).toBe("Career backup");
-    expect((await listSaves()).map((save) => save.slotId)).toContain(
-      AUTOSAVE_SLOT_ID,
+  it("does not overwrite manual saves when an autosave changes", async () => {
+    await saveAutosave(createGameState("career-a", 2026));
+    const manual = await saveManual(
+      createGameState("career-a", 2026),
+      "Career backup",
     );
+    await saveAutosave(createGameState("career-a", 2027));
+
+    expect((await getSave(manual.id))?.name).toBe("Career backup");
+    expect((await getSave(manual.id))?.season).toBe(2026);
   });
 
-  it("overwrites only the selected manual slot", async () => {
-    await saveManual("manual-2", createGameState(2026));
-    await saveManual("manual-3", createGameState(2027));
-    await saveManual("manual-2", createGameState(2028));
+  it("updates only the name of a manual save", async () => {
+    const manual = await saveManual(
+      createGameState("career-a", 2026),
+      "Original name",
+    );
 
-    expect((await getSave("manual-2"))?.season).toBe(2028);
-    expect((await getSave("manual-3"))?.season).toBe(2027);
+    await updateManualSaveName(manual.id, "Renamed save");
+    const updated = await getSave(manual.id);
+
+    expect(updated?.name).toBe("Renamed save");
+    expect(updated?.currentDate).toBe(manual.currentDate);
+    expect(updated?.playTimeSeconds).toBe(manual.playTimeSeconds);
+    expect(updated?.storageSizeBytes).toBe(manual.storageSizeBytes);
   });
 
-  it("rejects slot identifiers outside the manual slots", async () => {
+  it("uses the fallback name only when the submitted name is empty", async () => {
+    const manual = await saveManual(
+      createGameState("career-a", 2026),
+      "Original name",
+    );
+
+    await updateManualSaveName(manual.id, "   ", "Save manual");
+    expect((await getSave(manual.id))?.name).toBe("Save manual");
+  });
+
+  it("overwrites a manual save with the current career state", async () => {
+    const manual = await saveManual(
+      createGameState("career-a", 2026),
+      "Original name",
+    );
+    const overwritten = await overwriteManualSave(
+      manual.id,
+      createGameState("career-a", 2028),
+    );
+
+    expect(overwritten.id).toBe(manual.id);
+    expect(overwritten.name).toBe(manual.name);
+    expect(overwritten.season).toBe(2028);
+    expect(overwritten.playTimeSeconds).toBe(125);
+    expect(overwritten.storageSizeBytes).toBeGreaterThan(0);
+  });
+
+  it("rejects a new career after the 15-career limit", async () => {
+    const saves = await listSaves();
+    const existingCareerIds = new Set(saves.map((save) => save.careerId));
+    for (let index = existingCareerIds.size; index < MAX_CAREERS; index += 1) {
+      await saveAutosave(createGameState(`limit-career-${index}`, 2026));
+    }
+
     await expect(
-      saveManual("manual-6" as ManualSaveSlot, createGameState(2026)),
-    ).rejects.toThrow("Slot manual inválido");
+      saveAutosave(createGameState("overflow-career", 2026)),
+    ).rejects.toThrow("limite");
   });
 });

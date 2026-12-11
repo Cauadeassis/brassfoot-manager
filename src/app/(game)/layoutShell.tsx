@@ -12,6 +12,7 @@ import { useIsMobile } from "../../hooks";
 import TopBar from "./_components/topBar";
 import { useTranslations } from "next-intl";
 import useUIStore from "../../stores/useUIStore";
+import PlayTimeTracker from "../../components/playTimeTracker";
 
 export default function GameLayoutShell({
   children,
@@ -56,6 +57,7 @@ export default function GameLayoutShell({
 
   return (
     <section className={styles.gameScreen}>
+      <PlayTimeTracker />
       <TopBar isMobile={isMobile} />
 
       <div className={styles.navAndMainContainer}>

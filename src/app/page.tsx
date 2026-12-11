@@ -3,11 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { getMostRecentSave, listSaves } from "../stores/saveRepository";
-import useGameStore from "../stores/useGameStore";
+import { listSaves } from "../stores/saveRepository";
 import useUIStore from "../stores/useUIStore";
-import { toast } from "../stores/useToastStore";
-import { grantGameSession } from "../gameSession";
 import styles from "./home.module.css";
 
 type SaveAvailability = "loading" | "available" | "empty" | "error";
@@ -19,7 +16,6 @@ export default function HomePage() {
   const openSettingsModal = useUIStore((state) => state.openSettingsModal);
   const [saveAvailability, setSaveAvailability] =
     useState<SaveAvailability>("loading");
-  const [isContinuing, setIsContinuing] = useState(false);
 
   const refreshSaves = useCallback(async () => {
     setSaveAvailability("loading");
@@ -36,31 +32,14 @@ export default function HomePage() {
     void refreshSaves();
   }, [refreshSaves]);
 
-  const handleContinue = async () => {
-    setIsContinuing(true);
-    try {
-      const save = await getMostRecentSave();
-      if (!save) {
-        setSaveAvailability("empty");
-        return;
-      }
+  const openSavesModal = useUIStore((state) => state.openSavesModal);
 
-      const loaded = await useGameStore.getState().loadSave(save.slotId);
-      if (!loaded) {
-        setSaveAvailability("empty");
-        return;
-      }
-      grantGameSession();
-      router.push("/dashboard");
-    } catch (error) {
-      console.error(t("continueError"), error);
-      toast({
-        message: t("continueError"),
-        type: "error",
-      });
-    } finally {
-      setIsContinuing(false);
+  const handlePlay = () => {
+    if (saveAvailability === "empty") {
+      router.push("/new-game");
+      return;
     }
+    openSavesModal();
   };
 
   return (
@@ -89,41 +68,14 @@ export default function HomePage() {
           </div>
         )}
 
-        {saveAvailability === "empty" && (
+        {(saveAvailability === "empty" || saveAvailability === "available") && (
           <button
             type="button"
             className={`${styles.actionButton} green-button`}
-            onClick={() => router.push("/new-game")}
+            onClick={handlePlay}
           >
             {t("play")}
           </button>
-        )}
-
-        {saveAvailability === "available" && (
-          <>
-            <button
-              type="button"
-              className={`${styles.actionButton} green-button`}
-              onClick={handleContinue}
-              disabled={isContinuing}
-            >
-              {isContinuing ? tc("loading") : t("continue")}
-            </button>
-            <button
-              type="button"
-              className={`${styles.actionButton} outline-button`}
-              onClick={() => router.push("/new-game")}
-            >
-              {t("newGame")}
-            </button>
-            <button
-              type="button"
-              className={`${styles.actionButton} outline-button`}
-              onClick={() => router.push("/saves")}
-            >
-              {tc("load")}
-            </button>
-          </>
         )}
         <button
           type="button"

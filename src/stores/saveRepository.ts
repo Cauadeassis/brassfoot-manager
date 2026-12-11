@@ -2,24 +2,33 @@ import Dexie, { Table } from "dexie";
 import { GameState } from "../types/state";
 import { Modality } from "../types/team";
 
-export const AUTOSAVE_SLOT_ID = "manual-1" as const;
-export type ManualSaveSlot = "manual-2" | "manual-3" | "manual-4" | "manual-5";
-export type SaveSlotId = typeof AUTOSAVE_SLOT_ID | ManualSaveSlot;
+export const MAX_CAREERS = 15;
 export type SaveKind = "autosave" | "manual";
-
-export const MANUAL_SAVE_SLOTS: readonly ManualSaveSlot[] = [
-  "manual-2",
-  "manual-3",
-  "manual-4",
-  "manual-5",
-];
-export const SAVE_SLOT_IDS: readonly SaveSlotId[] = [
-  AUTOSAVE_SLOT_ID,
-  ...MANUAL_SAVE_SLOTS,
-];
+export type SaveId = string;
 
 export interface GameSaveRecord {
-  slotId: SaveSlotId;
+  id: SaveId;
+  careerId: string;
+  kind: SaveKind;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  teamName: string;
+  season: number;
+  currentDate: string;
+  modality: Modality;
+  playTimeSeconds: number;
+  storageSizeBytes: number;
+  gameState: GameState;
+}
+
+interface SaveDatabaseMetadata {
+  key: string;
+  value: boolean;
+}
+
+interface LegacySaveRecord {
+  slotId: string;
   kind: SaveKind;
   name: string;
   createdAt: string;
@@ -31,51 +40,97 @@ export interface GameSaveRecord {
   gameState: GameState;
 }
 
-interface SaveDatabaseMetadata {
-  key: string;
-  value: boolean;
-}
-
 class GameSaveDatabase extends Dexie {
-  saves!: Table<GameSaveRecord, SaveSlotId>;
+  saves!: Table<GameSaveRecord, SaveId>;
   metadata!: Table<SaveDatabaseMetadata, string>;
 
   constructor() {
-    super("futebol-de-bolso-saves");
+    super("futebol-de-bolso-careers");
     this.version(1).stores({
-      saves: "slotId, kind, updatedAt",
+      saves: "id, careerId, kind, updatedAt",
       metadata: "key",
     });
-    this.version(2)
-      .stores({
-        saves: "slotId, kind, updatedAt",
-        metadata: "key",
-      })
-      .upgrade(async (transaction) => {
-        const saves = transaction.table("saves");
-        const oldAutosave = await saves.get("autosave");
-        const firstSlot = await saves.get(AUTOSAVE_SLOT_ID);
-
-        if (oldAutosave) {
-          await saves.put({
-            ...oldAutosave,
-            slotId: AUTOSAVE_SLOT_ID,
-            kind: "autosave",
-          });
-          await saves.delete("autosave");
-        } else if (firstSlot && firstSlot.kind !== "autosave") {
-          await saves.put({ ...firstSlot, kind: "autosave" });
-        }
-      });
   }
 }
 
 const database = new GameSaveDatabase();
+const LEGACY_DATABASE_NAME = "futebol-de-bolso-saves";
+const LEGACY_DATABASE_MIGRATION_KEY = "legacy-database-migrated";
 const LEGACY_MIGRATION_KEY = "legacy-local-storage-migrated";
 let migrationInProgress: Promise<void> | null = null;
 
-function isManualSaveSlot(slotId: string): slotId is ManualSaveSlot {
-  return MANUAL_SAVE_SLOTS.some((slot) => slot === slotId);
+async function migrateLegacyDatabase(): Promise<void> {
+  const alreadyMigrated = await database.metadata.get(
+    LEGACY_DATABASE_MIGRATION_KEY,
+  );
+  if (alreadyMigrated?.value) {
+    return;
+  }
+
+  const legacyDatabase = new Dexie(LEGACY_DATABASE_NAME);
+  legacyDatabase.version(1).stores({
+    saves: "slotId, kind, updatedAt",
+    metadata: "key",
+  });
+  legacyDatabase.version(2).stores({
+    saves: "slotId, kind, updatedAt",
+    metadata: "key",
+  });
+  await legacyDatabase.open();
+  const legacyRecords = (await legacyDatabase
+    .table("saves")
+    .toArray()) as LegacySaveRecord[];
+  legacyDatabase.close();
+
+  const careerIdsByTeam = new Map<string, string>();
+  const migratedRecords: GameSaveRecord[] = [];
+
+  for (const legacyRecord of legacyRecords) {
+    const teamKey = `${legacyRecord.teamName}:${legacyRecord.modality}`;
+    let careerId = careerIdsByTeam.get(teamKey);
+    if (!careerId) {
+      careerId = legacyRecord.gameState.careerId ?? crypto.randomUUID();
+      careerIdsByTeam.set(teamKey, careerId);
+    }
+
+    const gameState = {
+      ...legacyRecord.gameState,
+      careerId,
+      playTimeSeconds: legacyRecord.gameState.playTimeSeconds ?? 0,
+    };
+    migratedRecords.push({
+      id:
+        legacyRecord.kind === "autosave"
+          ? `autosave-${careerId}`
+          : `manual-${careerId}-${crypto.randomUUID()}`,
+      careerId,
+      kind: legacyRecord.kind,
+      name: legacyRecord.name,
+      createdAt: legacyRecord.createdAt,
+      updatedAt: legacyRecord.updatedAt,
+      teamName: legacyRecord.teamName,
+      season: legacyRecord.season,
+      currentDate: legacyRecord.currentDate,
+      modality: legacyRecord.modality,
+      playTimeSeconds: gameState.playTimeSeconds,
+      storageSizeBytes: getStorageSizeBytes(gameState),
+      gameState,
+    });
+  }
+
+  await database.transaction(
+    "rw",
+    database.saves,
+    database.metadata,
+    async () => {
+      await database.saves.bulkPut(migratedRecords);
+      await database.metadata.put({
+        key: LEGACY_DATABASE_MIGRATION_KEY,
+        value: true,
+      });
+    },
+  );
+  await Dexie.delete(LEGACY_DATABASE_NAME);
 }
 
 function isGameState(value: unknown): value is GameState {
@@ -92,28 +147,57 @@ function isGameState(value: unknown): value is GameState {
   );
 }
 
+function ensureCareerId(gameState: GameState): GameState {
+  return gameState.careerId && gameState.playTimeSeconds !== undefined
+    ? gameState
+    : {
+        ...gameState,
+        careerId: gameState.careerId || crypto.randomUUID(),
+        playTimeSeconds: gameState.playTimeSeconds ?? 0,
+      };
+}
+
+function getStorageSizeBytes(gameState: GameState): number {
+  const serialized = JSON.stringify(gameState);
+  return new TextEncoder().encode(serialized).byteLength;
+}
+
 function createSaveRecord(
-  slotId: SaveSlotId,
+  id: SaveId,
   gameState: GameState,
   kind: SaveKind,
   existing?: GameSaveRecord,
   name?: string,
 ): GameSaveRecord {
-  const teamName = gameState.userTeamId
-    ? (gameState.teams[gameState.userTeamId]?.name ?? "Clube")
+  const stateWithCareer = ensureCareerId(gameState);
+  const teamName = stateWithCareer.userTeamId
+    ? (stateWithCareer.teams[stateWithCareer.userTeamId]?.name ?? "Clube")
     : "Carreira";
   const now = new Date().toISOString();
 
   return {
-    slotId,
+    id,
+    careerId: stateWithCareer.careerId,
     kind,
-    name: name?.trim() || existing?.name || `${teamName} — ${gameState.season}`,
+    name: name?.trim() || existing?.name || `${teamName} — Manual`,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
     teamName,
-    season: gameState.season,
-    currentDate: gameState.currentDate,
-    modality: gameState.modality,
+    season: stateWithCareer.season,
+    currentDate: stateWithCareer.currentDate,
+    modality: stateWithCareer.modality,
+    playTimeSeconds: stateWithCareer.playTimeSeconds,
+    storageSizeBytes: getStorageSizeBytes(stateWithCareer),
+    gameState: stateWithCareer,
+  };
+}
+
+function normalizeSaveRecord(save: GameSaveRecord): GameSaveRecord {
+  const gameState = ensureCareerId(save.gameState);
+  return {
+    ...save,
+    playTimeSeconds: save.playTimeSeconds ?? gameState.playTimeSeconds,
+    storageSizeBytes: save.storageSizeBytes ?? getStorageSizeBytes(gameState),
     gameState,
   };
 }
@@ -123,6 +207,8 @@ export async function migrateLegacySave(): Promise<void> {
   if (migrationInProgress) return migrationInProgress;
 
   migrationInProgress = (async () => {
+    await migrateLegacyDatabase();
+
     const alreadyMigrated = await database.metadata.get(LEGACY_MIGRATION_KEY);
     if (alreadyMigrated?.value) return;
 
@@ -168,10 +254,12 @@ export async function migrateLegacySave(): Promise<void> {
       database.saves,
       database.metadata,
       async () => {
-        const autosave = await database.saves.get(AUTOSAVE_SLOT_ID);
-        if (!autosave) {
+        const stateWithCareer = ensureCareerId(legacyState);
+        const saveId = `autosave-${stateWithCareer.careerId}`;
+        const existing = await database.saves.get(saveId);
+        if (!existing) {
           await database.saves.put(
-            createSaveRecord(AUTOSAVE_SLOT_ID, legacyState, "autosave"),
+            createSaveRecord(saveId, stateWithCareer, "autosave"),
           );
         }
         await database.metadata.put({
@@ -192,54 +280,107 @@ export async function migrateLegacySave(): Promise<void> {
 
 export async function listSaves(): Promise<GameSaveRecord[]> {
   await migrateLegacySave();
-  return (await database.saves.toArray()).sort((first, second) =>
-    second.updatedAt.localeCompare(first.updatedAt),
-  );
+  return (await database.saves.toArray())
+    .map(normalizeSaveRecord)
+    .sort((first, second) => second.updatedAt.localeCompare(first.updatedAt));
 }
 
 export async function getSave(
-  slotId: SaveSlotId,
+  saveId: SaveId,
 ): Promise<GameSaveRecord | undefined> {
   await migrateLegacySave();
-  return database.saves.get(slotId);
+  const save = await database.saves.get(saveId);
+  return save ? normalizeSaveRecord(save) : undefined;
 }
 
 export async function getMostRecentSave(): Promise<GameSaveRecord | undefined> {
   const saves = await listSaves();
-  return saves.find((save) => save.slotId === AUTOSAVE_SLOT_ID) ?? saves[0];
+  return saves.find((save) => save.kind === "autosave") ?? saves[0];
+}
+
+export async function getCareerCount(): Promise<number> {
+  const saves = await listSaves();
+  return new Set(saves.map((save) => save.careerId)).size;
+}
+
+async function assertCareerCapacity(careerId: string): Promise<void> {
+  const existingCareer = await database.saves
+    .where("careerId")
+    .equals(careerId)
+    .count();
+  if (existingCareer > 0) return;
+  if ((await getCareerCount()) >= MAX_CAREERS) {
+    throw new Error(`O limite de ${MAX_CAREERS} carreiras foi atingido.`);
+  }
 }
 
 export async function saveAutosave(gameState: GameState): Promise<void> {
   await migrateLegacySave();
-  const existing = await database.saves.get(AUTOSAVE_SLOT_ID);
+  const stateWithCareer = ensureCareerId(gameState);
+  const saveId = `autosave-${stateWithCareer.careerId}`;
+  await assertCareerCapacity(stateWithCareer.careerId);
+  const existing = await database.saves.get(saveId);
   await database.saves.put(
-    createSaveRecord(AUTOSAVE_SLOT_ID, gameState, "autosave", existing),
+    createSaveRecord(saveId, stateWithCareer, "autosave", existing),
   );
 }
 
 export async function saveManual(
-  slotId: ManualSaveSlot,
   gameState: GameState,
   name?: string,
-): Promise<void> {
-  if (!isManualSaveSlot(slotId)) {
-    throw new Error(`Slot manual inválido: ${slotId}`);
-  }
-
+): Promise<GameSaveRecord> {
   await migrateLegacySave();
-  const existing = await database.saves.get(slotId);
-  await database.saves.put(
-    createSaveRecord(slotId, gameState, "manual", existing, name),
+  const stateWithCareer = ensureCareerId(gameState);
+  await assertCareerCapacity(stateWithCareer.careerId);
+  const save = createSaveRecord(
+    `manual-${stateWithCareer.careerId}-${crypto.randomUUID()}`,
+    stateWithCareer,
+    "manual",
+    undefined,
+    name,
   );
+  await database.saves.put(save);
+  return save;
 }
 
-export async function deleteManualSave(slotId: ManualSaveSlot): Promise<void> {
-  if (!isManualSaveSlot(slotId)) {
-    throw new Error(`Slot manual inválido: ${slotId}`);
+export async function overwriteManualSave(
+  saveId: SaveId,
+  gameState: GameState,
+): Promise<GameSaveRecord> {
+  await migrateLegacySave();
+  const existing = await database.saves.get(saveId);
+  if (existing?.kind !== "manual") {
+    throw new Error("Save manual inválido.");
   }
 
+  const save = createSaveRecord(
+    saveId,
+    ensureCareerId(gameState),
+    "manual",
+    existing,
+  );
+  await database.saves.put(save);
+  return save;
+}
+
+export async function deleteManualSave(saveId: SaveId): Promise<void> {
   await migrateLegacySave();
-  await database.saves.delete(slotId);
+  const save = await database.saves.get(saveId);
+  if (save?.kind !== "manual") return;
+  await database.saves.delete(saveId);
+}
+
+export async function updateManualSaveName(
+  saveId: SaveId,
+  name: string,
+  fallbackName?: string,
+): Promise<void> {
+  await migrateLegacySave();
+  const save = await database.saves.get(saveId);
+  if (save?.kind !== "manual") return;
+  await database.saves.update(saveId, {
+    name: name.trim() || fallbackName?.trim() || save.name,
+  });
 }
 
 export async function closeSaveDatabase(): Promise<void> {

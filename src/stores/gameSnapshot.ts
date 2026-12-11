@@ -3,6 +3,8 @@ import { GameStore } from "./types";
 
 export function getGameSnapshot(state: GameStore): GameState {
   return {
+    careerId: state.careerId,
+    playTimeSeconds: state.playTimeSeconds,
     currentDate: state.currentDate,
     modality: state.modality,
     season: state.season,

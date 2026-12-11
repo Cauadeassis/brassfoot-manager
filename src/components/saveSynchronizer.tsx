@@ -50,14 +50,27 @@ export default function SaveSynchronizer() {
 
         unsubscribe = useGameStore.subscribe((store, previousStore) => {
           if (!store.userTeamId) return;
+          const saveRelevantChange =
+            store.currentDate !== previousStore.currentDate ||
+            store.results !== previousStore.results ||
+            store.status !== previousStore.status ||
+            store.modality !== previousStore.modality ||
+            store.userTeamId !== previousStore.userTeamId ||
+            store.teams !== previousStore.teams ||
+            store.players !== previousStore.players ||
+            store.payrollSalaryDays !== previousStore.payrollSalaryDays ||
+            store.competitions !== previousStore.competitions ||
+            store.competitionHistory !== previousStore.competitionHistory ||
+            store.calendar !== previousStore.calendar ||
+            store.notifications !== previousStore.notifications;
+          if (!saveRelevantChange) return;
           if (timeout) clearTimeout(timeout);
 
           const gameState = getGameSnapshot(store);
-          const progressed =
+          if (
             store.currentDate !== previousStore.currentDate ||
-            store.results !== previousStore.results;
-
-          if (progressed) {
+            store.results !== previousStore.results
+          ) {
             enqueueAutosave(gameState);
           } else {
             timeout = setTimeout(() => enqueueAutosave(gameState), 500);

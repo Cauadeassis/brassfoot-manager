@@ -70,6 +70,8 @@ export async function initializeCareer({
   });
 
   return {
+    careerId: crypto.randomUUID(),
+    playTimeSeconds: 0,
     currentDate: startDate,
     modality,
     season,

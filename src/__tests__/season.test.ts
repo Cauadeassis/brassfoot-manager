@@ -43,6 +43,8 @@ const createState = (
   players: Record<string, Player> = {},
 ): GameState =>
   ({
+    careerId: "career-1",
+    playTimeSeconds: 0,
     currentDate: "2027-01-01",
     season: 2026,
     status: "IDLE",
