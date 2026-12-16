@@ -1,4 +1,7 @@
 import React from "react";
+import { useLocale } from "next-intl";
+import { AppLocale } from "../../../i18n/locale";
+import { getTeamName } from "../../../i18n/teams";
 import styles from "./match.module.css";
 import { EventLog } from "../../../types/match";
 import { Team } from "../../../types/team";
@@ -22,12 +25,15 @@ interface TeamInfoProps {
   team: Team;
 }
 
-const TeamInfo = React.memo(({ team }: TeamInfoProps) => (
+const TeamInfo = React.memo(({ team }: TeamInfoProps) => {
+  const locale = useLocale() as AppLocale;
+  return (
   <div className={styles.teamInfo}>
     <Icon name={team.shield} className={styles.shieldIcon} />
-    <h2>{team.name}</h2>
+    <h2>{getTeamName(team, locale)}</h2>
   </div>
-));
+  );
+});
 
 interface ScoreboardProps {
   homeTeam: Team;

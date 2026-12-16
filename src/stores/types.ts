@@ -50,7 +50,7 @@ export interface GameActions {
   loadSave: (saveId: SaveId) => Promise<boolean>;
   saveManual: (props: SaveManualProps) => Promise<GameSaveRecord>;
   overwriteManualSave: (saveId: SaveId) => Promise<GameSaveRecord>;
-  deleteManualSave: (saveId: SaveId) => Promise<void>;
+  deleteSave: (saveId: SaveId) => Promise<boolean>;
   tickPlayTime: () => void;
   setModality: (props: SetModalityProps) => void;
   updateTeamMoney: (props: UpdateTeamMoneyProps) => void;

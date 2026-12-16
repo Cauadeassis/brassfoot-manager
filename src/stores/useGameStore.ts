@@ -14,7 +14,7 @@ import { Team } from "../types/team";
 import { getMatchLineupIssue, setStarters } from "../gameEngine/team";
 import { MatchSimulationError } from "../errors";
 import {
-  deleteManualSave as removeManualSave,
+  deleteSave as removeSave,
   getSave,
   saveAutosave,
   saveManual as writeManualSave,
@@ -100,8 +100,8 @@ const useGameStore = create<GameStore>()(
       overwriteManualSave: async (saveId) => {
         return replaceManualSave(saveId, getGameSnapshot(get()));
       },
-      deleteManualSave: async (slotId) => {
-        await removeManualSave(slotId);
+      deleteSave: async (slotId) => {
+        return removeSave(slotId);
       },
       tickPlayTime: () =>
         set((state) => {

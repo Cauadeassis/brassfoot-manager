@@ -3,6 +3,9 @@ import React from "react";
 import { OverallBadge, SerieBadge } from "../components/badges";
 import styles from "./new-game/selector.module.css";
 import { getSpriteId } from "../utils";
+import { useLocale } from "next-intl";
+import { AppLocale } from "../i18n/locale";
+import { getTeamName, getTeamDescription } from "../i18n/teams";
 
 interface TeamCardProps {
   team: Team;
@@ -10,11 +13,12 @@ interface TeamCardProps {
 }
 
 const TeamCard = ({ team, onClick }: TeamCardProps) => {
+  const locale = useLocale() as AppLocale;
   const handleClick = () => onClick(team);
   return (
     <button className={styles.card} onClick={handleClick}>
       <Icon name={team.shield} className={styles.shieldIcon} />
-      <h2>{team.name}</h2>
+      <h2>{getTeamName(team, locale)}</h2>
       <OverallBadge overall={team.overall} />
       {team.type === "club" && <SerieBadge serie={team.division} />}
     </button>

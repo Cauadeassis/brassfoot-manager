@@ -93,7 +93,7 @@ export default function HalfTimeTactics({
                     player={player}
                     shirtNumber={team.squad.playerShirts[player.id]}
                     uniformDesign={team.uniformDesign}
-                    showAction={false}
+                    teamType={team.type}
                     layoutMode="compact"
                   />
                 ))

@@ -111,7 +111,7 @@ export default function Lineup() {
               player={player}
               shirtNumber={userTeam.squad.playerShirts[player.id]}
               uniformDesign={userTeam.uniformDesign}
-              showAction={false}
+              teamType={userTeam.type}
               layoutMode={layoutMode}
             />
           ))

@@ -411,8 +411,17 @@ export const createBaseTeam = (raw: RawTeamData): GeneralTeamData => {
 
   const region = nationalityData.region;
 
+  const generatedTranslationKey = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "") || type;
+  const translationKey = raw.translationKey ?? generatedTranslationKey;
+
   return {
     id: crypto.randomUUID(),
+    translationKey,
     name,
     type,
     nationality,

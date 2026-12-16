@@ -3,9 +3,7 @@
 import { useMemo } from "react";
 import useGameStore from "../../../stores/useGameStore";
 import SquadPlayerRow from "../../../components/rows/squadPlayer";
-import { Position } from "../../../types/player";
 import { Player } from "../../../types/player";
-import { positionGroupOptions } from "../../../filters/selectOptions";
 import {
   FormButton,
   FormInput,
@@ -22,12 +20,6 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 
 const POSITION_ORDER = ["GOL", "ZAG", "LD", "LE", "VOL", "MEI", "ATA"];
-const POSITION_GROUPS: Record<PositionGroup, Position[]> = {
-  attackers: ["CA", "PE", "PD"],
-  goalkeepers: ["GK"],
-  defenders: ["ZA", "LE", "LD"],
-  midfielders: ["MC", "MD", "ME", "MA", "VOL"],
-};
 
 export type PositionGroup =
   "attackers" | "goalkeepers" | "defenders" | "midfielders";
@@ -49,8 +41,9 @@ export default function Squad() {
   const userTeamId = useGameStore((state) => state.userTeamId);
   const teams = useGameStore((state) => state.teams);
   const userTeam = userTeamId ? teams[userTeamId] : undefined;
-  const { searchQuery, playerSort, positionGroup, lineupStatus } =
-    useFiltersStore((state) => state.squadPage);
+  const { searchQuery, playerSort, lineupStatus } = useFiltersStore(
+    (state) => state.squadPage,
+  );
   const setFilter = useFiltersStore((state) => state.setFilter);
   const playersMap = useGameStore((state) => state.players);
   const squad = useMemo(
@@ -74,15 +67,10 @@ export default function Squad() {
             : lineupStatus === "starters"
               ? isStarter
               : !isStarter;
-        const matchesGroup =
-          positionGroup === "all"
-            ? true
-            : POSITION_GROUPS[positionGroup]?.includes(player.position);
-
-        return matchesName && matchesStatus && matchesGroup;
+        return matchesName && matchesStatus;
       })
       .sort(squadSorters[playerSort] || squadSorters.position);
-  }, [squad, searchQuery, playerSort, lineupStatus, positionGroup, startersId]);
+  }, [squad, searchQuery, playerSort, lineupStatus, startersId]);
   const handleCycleLineupFilter = () => {
     const currentIndex = LINEUP_MODES.indexOf(lineupStatus);
     const nextIndex = (currentIndex + 1) % LINEUP_MODES.length;
@@ -108,15 +96,6 @@ export default function Squad() {
       </div>
     );
   }
-  const positionGroupKey = {
-    attackers: "attackers",
-    goalkeepers: "goalkeepers",
-    defenders: "defenders",
-    midfielders: "midfielders",
-  } as const satisfies Record<
-    PositionGroup,
-    "attackers" | "goalkeepers" | "defenders" | "midfielders"
-  >;
   const lineupLabel = (status: LineupType) =>
     status === "all"
       ? tf("allPlayers")
@@ -125,8 +104,7 @@ export default function Squad() {
         : tf("reserves");
   const additionalH3 = t("playerCount", {
     count: filteredAndSortedSquad.length,
-    category:
-      positionGroup === "all" ? "" : tf(positionGroupKey[positionGroup]),
+    category: "",
   });
 
   return (
@@ -134,17 +112,9 @@ export default function Squad() {
       <SectionHeader
         title={t("title")}
         meta={[
-          positionGroup !== "all"
-            ? ` — ${tf(positionGroupKey[positionGroup])}`
-            : null,
           lineupStatus !== "all" ? ` — ${lineupLabel(lineupStatus)}` : null,
         ]}
       />
-      {userTeam.type === "national" && (
-        <Link href="/convocation" className="green-button">
-          {tg("convocation")}
-        </Link>
-      )}
 
       <FiltersContainer>
         <FormInput
@@ -167,18 +137,6 @@ export default function Squad() {
           }
         />
 
-        <FormSelect
-          value={positionGroup}
-          options={positionGroupOptions}
-          onChange={(event) => {
-            setFilter(
-              "squadPage",
-              "positionGroup",
-              event.target.value as PositionGroup | "all",
-            );
-          }}
-        />
-
         <FormButton type="button" onClick={handleCycleLineupFilter}>
           {lineupLabel(lineupStatus)}
         </FormButton>
@@ -195,7 +153,7 @@ export default function Squad() {
               isStarter={startersId.has(player.id)}
               shirtNumber={userTeam.squad.playerShirts[player.id]}
               uniformDesign={userTeam.uniformDesign}
-              showAction={userTeam.type === "club"}
+              teamType={userTeam.type}
               layoutMode={layoutMode}
             />
           ))

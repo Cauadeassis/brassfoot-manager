@@ -13,7 +13,7 @@ import {
   type GameSaveRecord,
   type SaveId,
 } from "../../../stores/saveRepository";
-import { grantGameSession } from "../../../gameSession";
+import { grantGameSession, revokeGameSession } from "../../../gameSession";
 import { toast } from "../../../stores/useToastStore";
 import styles from "./saves.module.css";
 
@@ -57,6 +57,7 @@ export default function SavesModal() {
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [busySaveId, setBusySaveId] = useState<SaveId | null>(null);
+  const [pendingDeleteSaveId, setPendingDeleteSaveId] = useState<SaveId | null>(null);
   const [editingSaveId, setEditingSaveId] = useState<SaveId | null>(null);
   const [editingName, setEditingName] = useState("");
   const activeCareerId = useGameStore((state) => state.careerId);
@@ -90,7 +91,10 @@ export default function SavesModal() {
       dialog.showModal();
       void refreshSaves();
     }
-    if (!isOpen && dialog.open) dialog.close();
+    if (!isOpen) {
+      setPendingDeleteSaveId(null);
+      if (dialog.open) dialog.close();
+    }
   }, [isOpen, refreshSaves]);
 
   const careers = useMemo<CareerGroup[]>(() => {
@@ -157,11 +161,23 @@ export default function SavesModal() {
   };
 
   const handleDelete = async (save: GameSaveRecord) => {
-    if (!window.confirm(t("deleteConfirm", { name: save.name }))) return;
+    if (pendingDeleteSaveId !== save.id) {
+      setPendingDeleteSaveId(save.id);
+      return;
+    }
+
     setBusySaveId(save.id);
     try {
-      await useGameStore.getState().deleteManualSave(save.id);
+      const careerDeleted = await useGameStore.getState().deleteSave(save.id);
+      setPendingDeleteSaveId(null);
       toast({ message: t("deleteSuccess"), type: "ok" });
+      if (careerDeleted && save.careerId === activeCareerId) {
+        useGameStore.getState().resetGame();
+        revokeGameSession();
+        closeModal();
+        router.replace("/");
+        return;
+      }
       await refreshSaves();
     } catch (error) {
       console.error(t("deleteError"), error);
@@ -324,14 +340,16 @@ export default function SavesModal() {
                           {busySaveId === save.id ? tc("loading") : tc("load")}
                         </button>
                       )}
-                      {modalMode === "browse" && save.kind === "manual" && (
+                      {modalMode === "browse" && (
                         <button
                           type="button"
                           className="outline-button"
                           disabled={busySaveId !== null}
                           onClick={() => void handleDelete(save)}
                         >
-                          {tc("delete")}
+                          {pendingDeleteSaveId === save.id
+                            ? tc("confirm")
+                            : tc("delete")}
                         </button>
                       )}
                     </div>

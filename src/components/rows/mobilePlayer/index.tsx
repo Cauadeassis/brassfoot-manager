@@ -19,6 +19,7 @@ interface MobilePlayerCardProps {
     disabled?: boolean;
   };
   customValue?: ReactNode;
+  nationalityReplacement?: ReactNode;
 }
 
 export default function MobilePlayerCard({
@@ -29,6 +30,7 @@ export default function MobilePlayerCard({
   topRightContent,
   actionButton,
   customValue,
+  nationalityReplacement,
 }: MobilePlayerCardProps) {
   const t = useTranslations("player");
   const tr = useTranslations("teamRows");
@@ -60,7 +62,9 @@ export default function MobilePlayerCard({
           <div className={styles.badges}>
             <PositionBadge position={player.position} isMobile={true} />
             <OverallBadge overall={player.overall} />
-            <NationalityBadge nationality={player.nationality} />
+            {nationalityReplacement ?? (
+              <NationalityBadge nationality={player.nationality} />
+            )}
             <span className={styles.age}>
               {t("yearsOld", { count: player.age })}
             </span>

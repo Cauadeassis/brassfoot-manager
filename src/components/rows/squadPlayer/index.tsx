@@ -4,17 +4,23 @@ import { formatMoney } from "../../../utils";
 import useGameStore from "../../../stores/useGameStore";
 import { Player } from "../../../types/player";
 import styles from "./squadPlayer.module.css";
-import { PositionBadge, NationalityBadge, OverallBadge } from "../../badges";
+import {
+  PositionBadge,
+  NationalityBadge,
+  OverallBadge,
+  TeamBadge,
+} from "../../badges";
 import { LayoutMode } from "../../../app/(game)/transfers/page";
 import MobilePlayerCard from "../mobilePlayer";
 import ShirtIcon, { Uniform } from "../../football-badges/shirts";
 import useUIStore from "../../../stores/useUIStore";
 import { useLocale, useTranslations } from "next-intl";
+import { TeamType } from "../../../types/team";
 
 interface SquadPlayerRowProps {
   player: Player;
   isStarter?: boolean;
-  showAction?: boolean;
+  teamType: TeamType;
   shirtNumber?: number;
   uniformDesign: Uniform;
   layoutMode?: LayoutMode;
@@ -23,7 +29,7 @@ interface SquadPlayerRowProps {
 export default function SquadPlayerRow({
   player,
   isStarter = false,
-  showAction = false,
+  teamType,
   shirtNumber,
   uniformDesign,
   layoutMode = "desktop",
@@ -35,6 +41,10 @@ export default function SquadPlayerRow({
   const toggleTransferListing = useGameStore(
     (state) => state.toggleTransferListing,
   );
+  const teams = useGameStore((state) => state.teams);
+  const currentTeam = player.currentTeamId
+    ? teams[player.currentTeamId]
+    : undefined;
   const openPlayerModal = useUIStore((state) => state.openPlayerModal);
   const handleTransferListingClick = () => {
     if (toggleTransferListing) toggleTransferListing(player.id);
@@ -43,6 +53,8 @@ export default function SquadPlayerRow({
         `Ação de listagem não mapeada para o jogador: ${player.name}`,
       );
   };
+  const showAction = teamType === "club";
+  const replaceNationalityWithTeam = teamType === "national";
   const transferListingLabel = player.market?.isTransferListed
     ? t("removeFromTransferList")
     : t("addToTransferList");
@@ -56,6 +68,16 @@ export default function SquadPlayerRow({
           isStarter && (
             <span className={styles.starterTag}>{tl("starter")}</span>
           )
+        }
+        nationalityReplacement={
+          replaceNationalityWithTeam && currentTeam ? (
+            <TeamBadge
+              teamShield={currentTeam.shield}
+              teamName={currentTeam.name}
+              teamId={currentTeam.id}
+              isMobile={true}
+            />
+          ) : undefined
         }
         customValue={
           showAction && (
@@ -117,7 +139,15 @@ export default function SquadPlayerRow({
         </span>
       </button>
       <span className={styles.age}>{player.age}</span>
-      <NationalityBadge nationality={player.nationality} />
+      {replaceNationalityWithTeam && currentTeam ? (
+        <TeamBadge
+          teamShield={currentTeam.shield}
+          teamName={currentTeam.name}
+          teamId={currentTeam.id}
+        />
+      ) : (
+        <NationalityBadge nationality={player.nationality} />
+      )}
       <OverallBadge overall={player.overall} />
 
       {showAction && (

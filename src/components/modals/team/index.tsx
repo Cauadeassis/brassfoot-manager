@@ -20,6 +20,7 @@ import FootballField from "../../footballField";
 import LastMatches from "../../lastMatches";
 import ModifiersPanel from "../../panels/Modifiers";
 import styles from "./team.module.css";
+import { getTeamName, getTeamDescription } from "../../../i18n/teams";
 
 function getCompetitionLabel(
   competitionId: string,
@@ -200,7 +201,7 @@ export default function TeamModal() {
         <header className={styles.header}>
           <Icon name={team.shield} className={styles.shield} />
           <div className={styles.identity}>
-            <h2 id="team-modal-title">{team.name}</h2>
+            <h2 id="team-modal-title">{getTeamName(team, locale as AppLocale)}</h2>
             <div className={styles.identityMeta}>
               <span className={overallColor}>
                 {t("overall")}: <OverallBadge overall={team.overall} />
@@ -216,6 +217,7 @@ export default function TeamModal() {
                 </span>
               )}
             </div>
+            <p>{getTeamDescription(team, locale as AppLocale)}</p>
           </div>
           <button
             type="button"
