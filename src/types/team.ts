@@ -37,6 +37,7 @@ export type HistoryKey = `${number}_${CompetitionId}`; // 2026_ES_league
 export type TeamHistoryMap = Partial<Record<HistoryKey, TeamStatistics>>;
 export interface Team {
   id: string;
+  translationKey?: string;
   name: string;
   type: TeamType;
   nationality: Nationality;
@@ -75,6 +76,7 @@ export interface RawTeamData extends Pick<
   Team,
   "name" | "shield" | "money" | "type" | "nationality"
 > {
+  translationKey?: string;
   uniformDesign?: Uniform;
   description?: string;
   trophies?: Trophies;

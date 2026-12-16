@@ -51,7 +51,7 @@ export const NAVIGATION_MENU: Section[] = [
     items: [
       { href: "/transfers", label: "transfers", icon: "💰" },
       { href: "/convocation", label: "convocation", icon: "📋" },
-      { href: "/ranking", label: "ranking", icon: "🚀" },
+      /*{ href: "/ranking", label: "ranking", icon: "🚀" }, */
       { href: "/topScorers", label: "topScorers", icon: "⚽" },
     ],
   },
@@ -92,6 +92,9 @@ function Navigation({ onItemClick, styleMode }: NavigationProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const openSettingsModal = useUIStore((state) => state.openSettingsModal);
   const setFilter = useFiltersStore((state) => state.setFilter);
+  const selectedCompetitionId = useFiltersStore(
+    (state) => state.globalFilters.generalCompetitionId,
+  );
   const currentDate = useGameStore((state) => state.currentDate);
   const isNationalUser = useGameStore((state) =>
     state.userTeamId
@@ -137,6 +140,9 @@ function Navigation({ onItemClick, styleMode }: NavigationProps) {
                   return !isNationalUser && transferWindowOpen;
                 }
                 if (item.href === "/convocation") return isNationalUser;
+                if (item.href === "/overview" || item.href === "/matches") {
+                  return selectedCompetitionId !== null;
+                }
                 return true;
               })
               .map((item) => (

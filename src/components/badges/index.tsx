@@ -12,6 +12,10 @@ import { useLocale } from "next-intl";
 import type { AppLocale } from "../../i18n/locale";
 import { useTranslations } from "next-intl";
 import useUIStore from "../../stores/useUIStore";
+import {
+  getTeamName,
+  getTeamNameByKey,
+} from "../../i18n/teams";
 interface PositionBadgeProps {
   position: Position;
   isMobile?: boolean;
@@ -26,6 +30,7 @@ interface TeamBadgeProps {
   isMobile?: boolean;
   teamShield: string;
   teamName: string;
+  showName?: boolean;
   teamId?: string;
 }
 
@@ -79,15 +84,22 @@ export function NationalityBadge({ nationality }: NationalityBadgeProps) {
 export function TeamBadge({
   teamShield,
   teamName,
+  showName = true,
   isMobile = false,
   teamId,
 }: TeamBadgeProps) {
   const openTeamModal = useUIStore((state) => state.openTeamModal);
   const t = useTranslations("teamRows");
+  const locale = useLocale() as AppLocale;
+  const teams = useGameStore((state) => state.teams);
+  const team = teamId ? teams[teamId] : undefined;
+  const translatedName = team
+    ? getTeamName(team, locale)
+    : getTeamNameByKey(teamName, teamName, "club", locale);
   const content = (
     <>
       <Icon name={teamShield} className={styles.shieldIcon} />
-      {!isMobile && <span className={styles.teamName}>{teamName}</span>}
+      {!isMobile && showName && <span className={styles.teamName}>{translatedName}</span>}
     </>
   );
   if (!teamId) return <div className={styles.teamContainer}>{content}</div>;
@@ -97,7 +109,7 @@ export function TeamBadge({
       type="button"
       className={`${styles.teamContainer} ${styles.teamButton}`}
       onClick={() => openTeamModal(teamId)}
-      aria-label={t("viewTeam", { name: teamName })}
+      aria-label={t("viewTeam", { name: translatedName })}
     >
       {content}
     </button>

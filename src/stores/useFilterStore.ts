@@ -10,6 +10,7 @@ export type ScorerSortKey = "goals" | "matchesPlayed" | "assists" | "defenses";
 export type TransferPlayerSortKey = "overall" | "age" | "value";
 export interface Filters {
   searchQuery: string;
+  teamSearchQuery: string;
   region: Region | "all";
   positionGroup: PositionGroup | "all";
   playerSort: "overall" | "position" | "age";
@@ -39,7 +40,7 @@ interface CalendarFilters extends Pick<Filters, "month"> {
 }
 interface ConvocationFilters extends Pick<
   Filters,
-  "searchQuery" | "position" | "teamId"
+  "searchQuery" | "position" | "teamSearchQuery"
 > {
   sortKey: "overall" | "age";
   sortDirection: "asc" | "desc";
@@ -53,6 +54,7 @@ interface TransferFilters extends Pick<
   | "searchQuery"
   | "position"
   | "teamId"
+  | "teamSearchQuery"
   | "sortKey"
   | "sortDirection"
   | "nationality"
@@ -102,7 +104,7 @@ const initialFiltersState: FiltersState = {
   convocationPage: {
     searchQuery: "",
     position: "all",
-    teamId: "all",
+    teamSearchQuery: "",
     sortKey: "overall",
     sortDirection: "desc",
   },
@@ -114,6 +116,7 @@ const initialFiltersState: FiltersState = {
   },
   transferPage: {
     searchQuery: "",
+    teamSearchQuery: "",
     teamId: "all",
     position: "all",
     nationality: "all",

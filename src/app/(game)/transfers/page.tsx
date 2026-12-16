@@ -14,7 +14,6 @@ import {
 } from "../../../filters/components";
 import styles from "./transfers.module.css";
 import {
-  getTeamsOptions,
   getNationalityOptions,
   getPositionsOptions,
 } from "../../../filters/selectOptions";
@@ -109,12 +108,9 @@ export default function Transfers() {
     [locale, modality],
   );
 
-  const simplifiedTeams = useMemo(
-    () =>
-      Object.values(teamsDict)
-        .filter((t) => t.type === "club")
-        .map(({ id, name }) => ({ id, name })),
-    [teamsDict],
+
+  const { teamSearchQuery } = useFiltersStore(
+    (state) => state.transferPage,
   );
 
   const filteredPlayers = useMemo(() => {
@@ -131,7 +127,14 @@ export default function Transfers() {
       const pTeamId = player.currentTeamId;
       const originTeam = pTeamId ? teamsDict[pTeamId] : null;
 
-      if (teamId !== "all" && pTeamId !== teamId) continue;
+      if (
+        teamSearchQuery.trim() &&
+        !originTeam?.name
+          .toLocaleLowerCase()
+          .includes(teamSearchQuery.toLocaleLowerCase())
+      ) {
+        continue;
+      }
 
       if (isClubUser) {
         if (!pTeamId) {
@@ -205,7 +208,9 @@ export default function Transfers() {
           position !== "all"
             ? ` — ${POSITIONS_DATA[position as keyof typeof POSITIONS_DATA].label.plural}`
             : null,
-          teamId !== "all" ? ` — ${teamsDict[teamId]?.name}` : null,
+          teamSearchQuery.trim()
+            ? ` — ${teamSearchQuery.trim()}`
+            : null,
         ].filter(Boolean)}
       />
 
@@ -265,10 +270,12 @@ export default function Transfers() {
           options={positionsOptions}
           onChange={handlePositionChange}
         />
-        <FormSelect
-          value={teamId}
-          options={getTeamsOptions({ teams: simplifiedTeams, userTeamId })}
-          onChange={handleTeamChange}
+        <FormInput
+          placeholder={tc("searchTeam")}
+          value={teamSearchQuery}
+          onChange={(e) =>
+            setFilter("transferPage", "teamSearchQuery", e.target.value)
+          }
         />
         <FormSelect
           value={nationality}

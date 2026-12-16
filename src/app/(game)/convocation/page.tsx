@@ -9,10 +9,7 @@ import {
   FormInput,
   FormSelect,
 } from "../../../filters/components";
-import {
-  getPositionsOptions,
-  getTeamsOptions,
-} from "../../../filters/selectOptions";
+import { getPositionsOptions } from "../../../filters/selectOptions";
 import SectionHeader from "../_components/sectionHeader";
 import { AppLocale } from "../../../i18n/locale";
 import {
@@ -27,6 +24,7 @@ import TransferPlayerRow, {
 import { getLayoutMode } from "../dashboard/_components/matchList";
 import styles from "./convocation.module.css";
 import useFiltersStore from "../../../stores/useFilterStore";
+import { getTeamName } from "../../../i18n/teams";
 
 export default function Convocation() {
   const locale = useLocale() as AppLocale;
@@ -43,7 +41,7 @@ export default function Convocation() {
   const players = useGameStore((state) => state.players);
   const modality = useGameStore((state) => state.modality);
   const callUpPlayer = useGameStore((state) => state.callUpPlayer);
-  const { searchQuery, position, teamId, sortKey, sortDirection } =
+  const { searchQuery, position, teamSearchQuery, sortKey, sortDirection } =
     useFiltersStore((state) => state.convocationPage);
   const setFilter = useFiltersStore((state) => state.setFilter);
   const positionsOptions = useMemo(
@@ -57,13 +55,6 @@ export default function Convocation() {
     }
   }, [router, userTeam, userTeamId]);
 
-  const clubs = useMemo(
-    () =>
-      Object.values(teams)
-        .filter((team) => team.type === "club")
-        .map(({ id, name }) => ({ id, name })),
-    [teams],
-  );
   const availablePlayers = useMemo((): MarketPlayer[] => {
     if (!userTeam || userTeam.type !== "national") return [];
 
@@ -71,24 +62,31 @@ export default function Convocation() {
       team: userTeam,
       players,
       position,
-      teamId,
+      teamId: "all",
       searchQuery,
       sortKey,
       sortDirection,
-    }).map((player) => ({
+    })
+      .map((player) => ({
       ...player,
       marketType: player.currentTeamId ? ("club" as const) : ("free" as const),
       originTeam: player.currentTeamId
         ? (teams[player.currentTeamId] ?? null)
         : null,
-    }));
+    }))
+      .filter((player) => {
+        if (!teamSearchQuery.trim()) return true;
+        return player.originTeam?.name
+          .toLocaleLowerCase()
+          .includes(teamSearchQuery.toLocaleLowerCase()) ?? false;
+      });
   }, [
     players,
     position,
     searchQuery,
     sortDirection,
     sortKey,
-    teamId,
+    teamSearchQuery,
     teams,
     userTeam,
   ]);
@@ -117,7 +115,7 @@ export default function Convocation() {
       <SectionHeader
         title={t("title")}
         meta={[
-          userTeam.name,
+          getTeamName(userTeam, locale),
           t("playerCount", { count: userTeam.squad.playerIds.length }),
         ]}
       />
@@ -147,11 +145,11 @@ export default function Convocation() {
             )
           }
         />
-        <FormSelect
-          value={teamId}
-          options={getTeamsOptions({ teams: clubs, userTeamId })}
+        <FormInput
+          placeholder={tcommon("searchTeam")}
+          value={teamSearchQuery}
           onChange={(event) =>
-            setFilter("convocationPage", "teamId", event.target.value)
+            setFilter("convocationPage", "teamSearchQuery", event.target.value)
           }
         />
       </FiltersContainer>

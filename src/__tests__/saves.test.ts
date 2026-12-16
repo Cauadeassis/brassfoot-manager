@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import {
   closeSaveDatabase,
-  deleteManualSave,
+  deleteSave,
   getCareerCount,
   getSave,
   listSaves,
@@ -47,7 +47,7 @@ describe("game save repository", () => {
     await Promise.all(
       saves
         .filter((save) => save.kind === "manual")
-        .map((save) => deleteManualSave(save.id)),
+        .map((save) => deleteSave(save.id)),
     );
   });
 
@@ -56,7 +56,7 @@ describe("game save repository", () => {
     await Promise.all(
       saves
         .filter((save) => save.kind === "manual")
-        .map((save) => deleteManualSave(save.id)),
+        .map((save) => deleteSave(save.id)),
     );
     await closeSaveDatabase();
   });
@@ -121,6 +121,35 @@ describe("game save repository", () => {
 
     expect((await getSave("autosave-career-a"))?.season).toBe(2028);
     expect((await getSave("autosave-career-b"))?.season).toBe(2027);
+  });
+
+  it("deletes autosaves and removes the career after its last save is deleted", async () => {
+    const careerId = "delete-career-final-save";
+    await saveAutosave(createGameState(careerId, 2026));
+    const manual = await saveManual(
+      createGameState(careerId, 2026),
+      "Career backup",
+    );
+
+    expect(await deleteSave(`autosave-${careerId}`)).toBe(false);
+    expect((await listSaves()).some((save) => save.id === manual.id)).toBe(true);
+
+    expect(await deleteSave(manual.id)).toBe(true);
+    expect((await listSaves()).some((save) => save.careerId === careerId)).toBe(
+      false,
+    );
+  });
+
+  it("does not recreate a deleted career from a queued autosave", async () => {
+    const careerId = "delete-career-pending-autosave";
+    await saveAutosave(createGameState(careerId, 2026));
+
+    expect(await deleteSave(`autosave-${careerId}`)).toBe(true);
+    await saveAutosave(createGameState(careerId, 2027));
+
+    expect((await listSaves()).some((save) => save.careerId === careerId)).toBe(
+      false,
+    );
   });
 
   it("does not overwrite manual saves when an autosave changes", async () => {

@@ -18,9 +18,11 @@ import styles from "./matches.module.css";
 import { getLayoutMode } from "../dashboard/_components/matchList";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
+import { AppLocale } from "../../../i18n/locale";
+import { getTeamName } from "../../../i18n/teams";
 
 export default function Calendar() {
-  const locale = useLocale();
+  const locale = useLocale() as AppLocale;
   const t = useTranslations("matchesPage");
   const tcommon = useTranslations("common");
   const tm = useTranslations("matchRow");
@@ -46,9 +48,11 @@ export default function Calendar() {
       const query = teamSearchQuery.trim().toLocaleLowerCase();
       const isTeamMatch =
         !query ||
-        [teamsDict[match.homeTeamId]?.name, teamsDict[match.awayTeamId]?.name]
-          .filter((name): name is string => Boolean(name))
-          .some((name) => name.toLocaleLowerCase().includes(query));
+        [teamsDict[match.homeTeamId], teamsDict[match.awayTeamId]]
+          .filter((team) => Boolean(team))
+          .some((team) =>
+            getTeamName(team!, locale).toLocaleLowerCase().includes(query),
+          );
       return isMonthMatch && isCompetitionMatch && isTeamMatch;
     });
   }, [allMatches, competitionId, month, teamSearchQuery, teamsDict]);
@@ -66,7 +70,7 @@ export default function Calendar() {
     }
   }, [competitionId, locale, t]);
 
-  const layoutMode = getLayoutMode({ compactWidth: 850 });
+  const layoutMode = getLayoutMode({ compactWidth: 900 });
 
   if (!userTeamId) {
     return (

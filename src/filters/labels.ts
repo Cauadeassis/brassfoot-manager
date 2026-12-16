@@ -169,12 +169,12 @@ const ENGLISH_COMPETITION_NAMES: Partial<
     plural: "World Cup Qualifiers",
   },
   european_cup: {
-    singular: "European Championship",
-    plural: "European Championships",
+    singular: "European Cup",
+    plural: "European Cups",
   },
   european_cupQualifiers: {
-    singular: "European Championship Qualifiers",
-    plural: "European Championship Qualifiers",
+    singular: "European Cup Qualifiers",
+    plural: "European Cup Qualifiers",
   },
   european_nations_competition: {
     singular: "UEFA Nations League",

@@ -27,6 +27,10 @@ interface SaveDatabaseMetadata {
   value: boolean;
 }
 
+function deletedCareerKey(careerId: string): string {
+  return `deleted-career-${careerId}`;
+}
+
 interface LegacySaveRecord {
   slotId: string;
   kind: SaveKind;
@@ -319,9 +323,21 @@ export async function saveAutosave(gameState: GameState): Promise<void> {
   const stateWithCareer = ensureCareerId(gameState);
   const saveId = `autosave-${stateWithCareer.careerId}`;
   await assertCareerCapacity(stateWithCareer.careerId);
-  const existing = await database.saves.get(saveId);
-  await database.saves.put(
-    createSaveRecord(saveId, stateWithCareer, "autosave", existing),
+  await database.transaction(
+    "rw",
+    database.saves,
+    database.metadata,
+    async () => {
+      const deletedCareer = await database.metadata.get(
+        deletedCareerKey(stateWithCareer.careerId),
+      );
+      if (deletedCareer?.value) return;
+
+      const existing = await database.saves.get(saveId);
+      await database.saves.put(
+        createSaveRecord(saveId, stateWithCareer, "autosave", existing),
+      );
+    },
   );
 }
 
@@ -339,7 +355,15 @@ export async function saveManual(
     undefined,
     name,
   );
-  await database.saves.put(save);
+  await database.transaction(
+    "rw",
+    database.saves,
+    database.metadata,
+    async () => {
+      await database.metadata.delete(deletedCareerKey(stateWithCareer.careerId));
+      await database.saves.put(save);
+    },
+  );
   return save;
 }
 
@@ -363,11 +387,30 @@ export async function overwriteManualSave(
   return save;
 }
 
-export async function deleteManualSave(saveId: SaveId): Promise<void> {
+export async function deleteSave(saveId: SaveId): Promise<boolean> {
   await migrateLegacySave();
-  const save = await database.saves.get(saveId);
-  if (save?.kind !== "manual") return;
-  await database.saves.delete(saveId);
+  return database.transaction(
+    "rw",
+    database.saves,
+    database.metadata,
+    async () => {
+      const save = await database.saves.get(saveId);
+      if (!save) return false;
+
+      await database.saves.delete(saveId);
+      const remainingSaves = await database.saves
+        .where("careerId")
+        .equals(save.careerId)
+        .count();
+      if (remainingSaves > 0) return false;
+
+      await database.metadata.put({
+        key: deletedCareerKey(save.careerId),
+        value: true,
+      });
+      return true;
+    },
+  );
 }
 
 export async function updateManualSaveName(

@@ -3,12 +3,16 @@ import styles from "./topBar.module.css";
 import useUIStore from "../../../../stores/useUIStore";
 import React from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { AppLocale } from "../../../../i18n/locale";
+import { getTeamName } from "../../../../i18n/teams";
+import { formatMoney } from "../../../../utils";
 interface TopBarProps {
   isMobile: boolean;
 }
 
 const TopBar = ({ isMobile }: TopBarProps) => {
   const t = useTranslations("game");
+  const locale = useLocale() as AppLocale;
   const userTeam = useGameStore((state) => state.teams[state.userTeamId!]);
   const openSectionsModal = useUIStore((state) => state.openMenuModal);
   if (!userTeam) return;
@@ -28,7 +32,7 @@ const TopBar = ({ isMobile }: TopBarProps) => {
       </h1>
       <div className={styles.userTeam}>
         <img src={userTeam.shield} alt="" />
-        <p>{userTeam.name}</p>
+        <p>{getTeamName(userTeam, locale)}</p>
       </div>
       <div className={styles.info}>
         <DateDisplay />
@@ -61,13 +65,9 @@ interface MoneyDisplayProps {
 }
 
 const MoneyDisplay = ({ money }: MoneyDisplayProps) => {
-  const locale = useLocale();
   return (
     <p>
-      {new Intl.NumberFormat(locale, {
-        style: "currency",
-        currency: "BRL",
-      }).format(money)}
+      {formatMoney(money)}
     </p>
   );
 };

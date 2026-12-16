@@ -108,6 +108,7 @@ export default function MatchRow({
   const homeTeam = useGameStore((state) => state.teams[match.homeTeamId]);
   const awayTeam = useGameStore((state) => state.teams[match.awayTeamId]);
   const isCompact = layoutMode !== "desktop";
+  const isCard = layoutMode === "card";
   const userTeamId = useGameStore((state) => state.userTeamId);
   const matchCompetition = getCompetition(match.competitionId);
   if (!homeTeam || !awayTeam || !matchCompetition) return null;
@@ -118,8 +119,9 @@ export default function MatchRow({
   const competitionClass = competitionColor ? competitionColor : "default";
   const [, month, day] = match.date.split("-");
   const formattedDate = `${day}/${month}`;
-  const shouldShowRound = !isCompact;
+  const shouldShowRound = !isCard;
   const shouldShowLocalTag = isUserInvolved && !isCompact;
+  const shouldShowTeamName = !isCompact;
   return (
     <div className={`${styles.matchRow} ${styles[layoutMode]}`}>
       <div className={styles.matchMeta}>
@@ -139,6 +141,7 @@ export default function MatchRow({
           teamId={homeTeam.id}
           teamShield={homeTeam.shield}
           teamName={homeTeam.name}
+          showName={shouldShowTeamName}
         />
         <p>
           {match.simulated ? `${match.goals.home} – ${match.goals.away}` : "×"}
@@ -155,6 +158,7 @@ export default function MatchRow({
           teamId={awayTeam.id}
           teamShield={awayTeam.shield}
           teamName={awayTeam.name}
+          showName={shouldShowTeamName}
         />
       </div>
       {shouldShowLocalTag && (
